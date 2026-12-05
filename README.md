@@ -187,4 +187,4 @@ På publicerade sidor skapar webbplatsnamnet sidans huvudrubrik och sektionerna 
 
 ### Azure och GitHub Actions
 
-Azure App Service använder `ConnectionStrings:DefaultConnection` och `Jwt:Secret` från sin miljökonfiguration. Azure Static Web Apps får API-adressen via `VITE_API_URL` i frontendens workflow. Backendens workflow kan driftsätta vid push till `main` och vid manuell start. Frontendens workflow hanterar pushar till `main` och pull requests mot `main`. Lokal uppstart kräver inga Azure-resurser eller GitHub Actions.
+Azure App Service använder `ConnectionStrings:DefaultConnection` och `Jwt:Secret` från sin miljökonfiguration. Azure Static Web Apps får API-adressen via `VITE_API_URL` i frontendens workflow. Båda Azure-workflowarna startas manuellt i GitHub Actions. **Verify Landify** körs vid push till `main` och vid pull requests. Lokal uppstart kräver inga Azure-resurser eller GitHub Actions.

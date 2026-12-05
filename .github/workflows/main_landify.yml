@@ -4,9 +4,6 @@
 name: Build and deploy ASP.Net Core app to Azure Web App - landify
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 jobs:
@@ -65,4 +62,3 @@ jobs:
           app-name: 'landify'
           slot-name: 'Production'
           package: .
-          
