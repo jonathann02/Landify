@@ -13,6 +13,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Landify.Domain", "src\Landi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Landify.Infrastructure", "src\Landify.Infrastructure\Landify.Infrastructure.csproj", "{D97C5C08-07C4-4E96-9720-338F9774A4EA}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Landify.Tests", "tests\Landify.Tests\Landify.Tests.csproj", "{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -71,6 +75,18 @@ Global
 		{D97C5C08-07C4-4E96-9720-338F9774A4EA}.Release|x64.Build.0 = Release|Any CPU
 		{D97C5C08-07C4-4E96-9720-338F9774A4EA}.Release|x86.ActiveCfg = Release|Any CPU
 		{D97C5C08-07C4-4E96-9720-338F9774A4EA}.Release|x86.Build.0 = Release|Any CPU
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}.Debug|x64.Build.0 = Debug|Any CPU
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}.Debug|x86.Build.0 = Debug|Any CPU
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}.Release|x64.ActiveCfg = Release|Any CPU
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}.Release|x64.Build.0 = Release|Any CPU
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}.Release|x86.ActiveCfg = Release|Any CPU
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -80,5 +96,6 @@ Global
 		{3898F979-7225-4393-99A4-E6D6CE6ECFE7} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{459F3B8E-B4B9-4137-BE30-1143AE35E916} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{D97C5C08-07C4-4E96-9720-338F9774A4EA} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{807BBDFA-C8D2-4CCD-A657-8B1C260E6ECE} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

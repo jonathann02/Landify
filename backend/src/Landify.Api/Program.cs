@@ -7,29 +7,34 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 var isDevelopment = builder.Environment.IsDevelopment();
-var connectionName = isDevelopment ? "DevelopmentConnection" : "DefaultConnection";
-var jwtSettings = builder.Configuration.GetSection(isDevelopment ? "DevelopmentJwt" : "Jwt");
+var isTesting = builder.Environment.IsEnvironment("Testing");
+var connectionName = isTesting ? "TestingConnection" : isDevelopment ? "DevelopmentConnection" : "DefaultConnection";
+var jwtSettings = builder.Configuration.GetSection(isTesting ? "TestingJwt" : isDevelopment ? "DevelopmentJwt" : "Jwt");
 
-if (isDevelopment)
+if (isDevelopment || isTesting)
 {
     var localConnection = new SqlConnectionStringBuilder(
         builder.Configuration.GetConnectionString(connectionName));
     var address = localConnection.DataSource.Split(',', 2);
+    var validDatabase = isTesting
+        ? localConnection.InitialCatalog.StartsWith("LandifyTest_", StringComparison.Ordinal)
+            && Guid.TryParseExact(localConnection.InitialCatalog["LandifyTest_".Length..], "N", out _)
+        : localConnection.InitialCatalog == "LandifyDevelopment";
 
     if (address.Length != 2 || address[0] != "tcp:127.0.0.1" ||
         !int.TryParse(address[1], out var port) || port is < 1 or > 65535 ||
-        localConnection.InitialCatalog != "LandifyDevelopment" ||
+        !validDatabase ||
         !string.IsNullOrEmpty(localConnection.FailoverPartner) ||
         !string.IsNullOrEmpty(localConnection.AttachDBFilename))
     {
         throw new InvalidOperationException(
-            "Development requires ConnectionStrings:DevelopmentConnection with Server=tcp:127.0.0.1,<port> and Database=LandifyDevelopment. See README.md.");
+            $"Set ConnectionStrings:{connectionName} to a loopback SQL Server and a dedicated {(isTesting ? "LandifyTest_<GUID>" : "LandifyDevelopment")} database. See README.md.");
     }
 
     var jwtSecret = jwtSettings["Secret"];
     if (string.IsNullOrWhiteSpace(jwtSecret) || Encoding.UTF8.GetByteCount(jwtSecret) < 32)
     {
-        throw new InvalidOperationException("Set a local DevelopmentJwt:Secret of at least 32 bytes. See README.md.");
+        throw new InvalidOperationException($"Set a local {jwtSettings.Path}:Secret of at least 32 bytes. See README.md.");
     }
 }
 
@@ -62,7 +67,9 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("frontend", policy =>
     {
-        var origins = isDevelopment
+        var origins = isTesting
+            ? new[] { "http://127.0.0.1:5274" }
+            : isDevelopment
             ? new[] { "http://localhost:5174", "http://127.0.0.1:5174" }
             : new[] { "https://lively-sea-0fa190a03.1.azurestaticapps.net" };
         policy.WithOrigins(origins).AllowAnyHeader()
@@ -88,7 +95,7 @@ app.UseExceptionHandler(errorApp =>
     });
 });
 app.UseStatusCodePages();
-if (!isDevelopment)
+if (!isDevelopment && !isTesting)
 {
     app.UseHttpsRedirection();
 }
@@ -99,3 +106,5 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+public partial class Program { }

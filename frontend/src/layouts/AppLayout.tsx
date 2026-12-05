@@ -1,4 +1,5 @@
-import { Outlet, Link, NavLink } from "react-router-dom";
+import { Outlet, Link, NavLink, useNavigate } from "react-router-dom";
+import { clearAuthToken } from "../api/authToken";
 
 import { cn } from "../lib/utils";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
@@ -9,6 +10,7 @@ const navLinkBase =
 
 export function AppLayout() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
 
   return (
     <div className="min-h-screen bg-black text-white">
@@ -42,6 +44,16 @@ export function AppLayout() {
               >
                 {t("nav.sites")}
               </NavLink>
+              <button
+                type="button"
+                className={navLinkBase}
+                onClick={() => {
+                  clearAuthToken();
+                  navigate("/login", { replace: true });
+                }}
+              >
+                {t("nav.logout")}
+              </button>
             </nav>
           </div>
         </header>

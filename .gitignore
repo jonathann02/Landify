@@ -13,6 +13,11 @@
 # Node
 **/node_modules/
 **/dist/
+**/dist-e2e/
+**/coverage/
+**/TestResults/
+**/playwright-report/
+**/test-results/
 **/.vite/
 **/.env
 **/.env.local

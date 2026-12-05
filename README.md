@@ -128,18 +128,44 @@ npm.cmd --prefix frontend run dev
 
 Öppna `http://localhost:5174`. Vite använder det lokala API:t medan utvecklingsservern körs. Port 5174 är fast eftersom API:ets CORS-regler tillåter det lokala frontendursprunget på den porten.
 
-### Bygg, lint och funktionstest
+### Bygg och lint
 
 ```powershell
 npm.cmd --prefix frontend run build
 npm.cmd --prefix frontend run lint
 dotnet build backend/Landify.sln -c Release
-dotnet test backend/Landify.sln -c Release
 ```
 
-Projektet har inget separat frontendtestkommando eller .NET-testprojekt. Registrera ett lokalt testkonto och logga in med samma konto i en ny webbläsarsession. Skapa en webbplats, dra en Hero-sektion från paletten till arbetsytan, ändra rubriken i inspektören och spara. Ladda om editorn och kontrollera att ändringen finns kvar. Publicera sedan webbplatsen och öppna dess `/s/<slug>` på `http://localhost:5174` i en session utan inloggning. Kontrollera att den sparade rubriken visas.
-
 Frontendens produktionsbygge använder `VITE_API_URL` när den är angiven. Förhandsgranska ett lokalt bygge med `npm.cmd --prefix frontend run preview` efter att ha byggt med `VITE_API_URL` borttagen eller satt till `http://localhost:5111/api`. Stäng utvecklingsservern först eftersom båda använder port 5174.
+
+### Automatiserade tester
+
+| Regressionsrisk | Verifiering |
+| --- | --- |
+| Förlorade ändringar och fel ordning i editorn | Vitest testar reducer, optimistisk sortering och sena sparresultat. Testing Library driver editorn med kontrollerade HTTP-svar för laddning, validering, sparande och rollback. |
+| Fel API-kontrakt eller trasiga äldre sektioner | Vitest testar transportfel, JSON, 204, avbrott, DTO-validering och renderar publicerade sektionsvarianter. |
+| Obehörig läsning eller skrivning | xUnit och WebApplicationFactory testar riktiga JWT och Identity, ägarskap, validering och korsvisa sektions-ID:n mot SQL Server med projektets migrationer. |
+| Sidor eller ändringar försvinner efter sparning och publicering | API-integrationstester och Playwright kontrollerar att redigering och ordning överlever en ny hämtning och att publicerade sidor kan öppnas anonymt. |
+| Trasigt tangentbordsflöde eller bruten semantik | Playwright testar skapande, dragning, omordning, fokus, dialoger och utloggning. axe granskar startsidan, autentiseringsvyerna, editorn och en publicerad sida. |
+
+Installera beroenden med `npm.cmd --prefix frontend ci`. Installera Chromium för webbläsartesterna med `npx.cmd playwright install chromium` från `frontend/`. På Linux kan `npx playwright install --with-deps chromium` även installera systemberoenden.
+
+Kör från repots rot. Använd `npm` i stället för `npm.cmd` på Linux och macOS.
+
+```powershell
+npm.cmd --prefix frontend run typecheck
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend run test:coverage
+./scripts/test.ps1 -Suite backend
+./scripts/test.ps1 -Suite e2e
+./scripts/test.ps1
+```
+
+Kommandot utan `-Suite` kör frontend med täckning, .NET och webbläsarsviten. `-Suite backend` och `-Suite e2e` kräver Docker Desktop med Linux-containrar eller Docker Engine med Compose v2. Skriptet startar ett tillfälligt Compose-projekt på en ledig loopback-port, använder separata testdatabaser för .NET och webbläsaren och tar bort projektet efter körningen. Både SQL-lösenordet och JWT-nyckeln genereras för körningen. API:t kräver miljön `Testing` med en loopback-anslutning och ett databasnamn som börjar med `LandifyTest_`. Portarna 5211 och 5274 måste vara lediga för webbläsarsviten.
+
+Frontendrapporten finns i `frontend/coverage/index.html` med summering i `coverage-summary.json`. Backendens TRX- och Cobertura-filer finns i `backend/TestResults/`. EF-migrationerna körs i testerna och undantas från backendens täckningsmått. Öppna Playwright-rapporten med `npx.cmd playwright show-report` från `frontend/`. Den separata GitHub-workflown **Verify Landify** sparar rapporterna och kör endast verifiering.
+
+Testerna täcker Chromium, SQL Server och appens lokala JWT-session. Testluckor kvarstår för externa bildtjänster, andra webbläsare och uppläsning i fristående skärmläsare. API-utloggning återkallar inte redan utfärdade JWT. Webbläsarens utloggning rensar den lokala sessionen och skyddar efterföljande navigering.
 
 ### Kontrollera tillgänglighet
 
