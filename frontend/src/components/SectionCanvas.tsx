@@ -12,7 +12,7 @@ interface SectionCanvasProps {
   selectedId: string | null;
   busy: boolean;
   onSelect: (id: string) => void;
-  onMove: (id: string, offset: number) => void;
+  onMove: (id: string, toIndex: number) => void;
 }
 
 export function SectionCanvas({ sections, selectedId, busy, onSelect, onMove }: SectionCanvasProps) {
@@ -109,7 +109,7 @@ function SectionCard({ section, index, count, selected, busy, onSelect, onMove }
           className={controlClass}
           aria-label={t("editor.moveUp", { name, position })}
           aria-disabled={busy || index === 0}
-          onClick={() => { if (!busy && index > 0) onMove(section.id, -1); }}
+          onClick={() => { if (!busy && index > 0) onMove(section.id, index - 1); }}
         >
           {t("editor.up")}
         </button>
@@ -118,7 +118,7 @@ function SectionCard({ section, index, count, selected, busy, onSelect, onMove }
           className={controlClass}
           aria-label={t("editor.moveDown", { name, position })}
           aria-disabled={busy || position === count}
-          onClick={() => { if (!busy && position < count) onMove(section.id, 1); }}
+          onClick={() => { if (!busy && position < count) onMove(section.id, index + 1); }}
         >
           {t("editor.down")}
         </button>

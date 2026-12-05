@@ -4,19 +4,15 @@ import { getSectionLink } from "../sections/sectionLink";
 import {
   SECTION_DEFINITIONS,
   sectionLabel,
-  type SectionType,
-  type HeroContent,
+  type SectionContent,
   type FeaturesContent,
-  type CtaContent,
 } from "../sections/sectionTypes";
 import type { Section } from "../services/sectionService";
 
-type DraftContent = HeroContent | FeaturesContent | CtaContent;
-
 interface SectionInspectorProps {
   section: Section | null;
-  onChange: (sectionId: string, content: DraftContent) => void;
-  onSave: (sectionId: string, content: DraftContent) => void;
+  onChange: (sectionId: string, content: SectionContent) => void;
+  onSave: (sectionId: string, content: SectionContent) => void;
   onDelete: () => void;
   busy: boolean;
   isSaving: boolean;
@@ -28,15 +24,13 @@ export function SectionInspector({ section, onChange, onSave, onDelete, busy, is
   const form = useRef<HTMLFormElement>(null);
   const ctaHintId = useId();
   const [submitted, setSubmitted] = useState(false);
-  const type = section?.type as SectionType | undefined;
-  const definition = type && sectionLabel(type) !== "section.unsupported" ? SECTION_DEFINITIONS[type] : null;
-  const draft = section?.content?.content ?? definition?.defaultContent;
+  const draft = section && getEditableContent(section);
 
-  if (!section || !type || !draft || !definition) {
+  if (!section || !draft) {
     return <p className="text-white/80">{t(section ? "section.unsupported" : "inspector.selectSection")}</p>;
   }
 
-  const linkContent = type !== "features" ? draft as HeroContent | CtaContent : null;
+  const linkContent = draft.type !== "features" ? draft.content : null;
   const address = linkContent?.ctaUrl?.trim();
   const hasAddress = Boolean(address && address !== "#");
   const invalidUrl = hasAddress && !getSectionLink(address);
@@ -53,15 +47,26 @@ export function SectionInspector({ section, onChange, onSave, onDelete, busy, is
     onSave(section.id, draft);
   }
 
-  const update = (patch: Partial<DraftContent>) => onChange(section.id, { ...draft, ...patch });
-  const featureItems = type === "features" ? (draft as FeaturesContent).items ?? [] : [];
+  function update(patch: Partial<SectionContent["content"]>) {
+    if (!draft || !section) return;
+    switch (draft.type) {
+      case "features":
+        onChange(section.id, { type: draft.type, content: { ...draft.content, ...patch } });
+        break;
+      case "hero":
+      case "cta":
+        onChange(section.id, { type: draft.type, content: { ...draft.content, ...patch } });
+        break;
+    }
+  }
+  const featureItems = draft.type === "features" ? draft.content.items : [];
 
   return (
     <form ref={form} onSubmit={handleSubmit} className="space-y-4">
-      <p className="font-semibold">{t(sectionLabel(type))}</p>
+      <p className="font-semibold">{t(sectionLabel(draft.type))}</p>
       <p className="text-sm text-white/80">{t("editor.inspectorSubtitle")}</p>
-      <Field label={t("inspector.heading")} value={draft.heading} onChange={(heading) => update({ heading })} />
-      <Field multiline label={t("inspector.subheading")} value={draft.subheading} onChange={(subheading) => update({ subheading })} />
+      <Field label={t("inspector.heading")} value={draft.content.heading} onChange={(heading) => update({ heading })} />
+      <Field multiline label={t("inspector.subheading")} value={draft.content.subheading} onChange={(subheading) => update({ subheading })} />
 
       {linkContent && (
         <fieldset className="space-y-3">
@@ -115,6 +120,21 @@ export function SectionInspector({ section, onChange, onSave, onDelete, busy, is
       </div>
     </form>
   );
+}
+
+function getEditableContent(section: Section): SectionContent | null {
+  if (section.content) return section.content;
+  const { type } = section;
+  switch (type) {
+    case "hero":
+      return { type, content: SECTION_DEFINITIONS.hero.defaultContent };
+    case "features":
+      return { type, content: SECTION_DEFINITIONS.features.defaultContent };
+    case "cta":
+      return { type, content: SECTION_DEFINITIONS.cta.defaultContent };
+    default:
+      return null;
+  }
 }
 
 function Field({ label, value, onChange, multiline, error, describedBy }: {

@@ -55,13 +55,9 @@ export type SectionContent =
   }
 
 
-  export const SECTION_DEFINITIONS: Record<
-    SectionType,
-    {
-        label: string; 
-        defaultContent: ContentByType[SectionType];
-    }
-    > = {
+  export const SECTION_DEFINITIONS: {
+    [Type in SectionType]: { label: string; defaultContent: ContentByType[Type] };
+  } = {
     hero: {
         label: "Hero", 
         defaultContent: {
