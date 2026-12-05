@@ -18,20 +18,20 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="mb-4 font-semibold">{t("landing.footerProduct")}</h4>
+            <h2 className="mb-4 font-semibold">{t("landing.footerProduct")}</h2>
             <ul className="space-y-3 text-sm text-white/60">
               <li>
-                <a href="#how-it-works" className="hover:text-white transition-colors">
+                <a href="#how-it-works" className="inline-flex min-h-6 items-center underline underline-offset-2 transition-colors hover:text-white">
                   {t("landing.navHowItWorks")}
                 </a>
               </li>
               <li>
-                <a href="#templates" className="hover:text-white transition-colors">
+                <a href="#templates" className="inline-flex min-h-6 items-center underline underline-offset-2 transition-colors hover:text-white">
                   {t("landing.navTemplates")}
                 </a>
               </li>
               <li>
-                <a href="#use-cases" className="hover:text-white transition-colors">
+                <a href="#use-cases" className="inline-flex min-h-6 items-center underline underline-offset-2 transition-colors hover:text-white">
                   {t("landing.navUseCases")}
                 </a>
               </li>
@@ -39,7 +39,7 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="mb-4 font-semibold">{t("landing.footerTeams")}</h4>
+            <h2 className="mb-4 font-semibold">{t("landing.footerTeams")}</h2>
             <ul className="space-y-3 text-sm text-white/60">
               <li>{t("landing.footerTeamMarketing")}</li>
               <li>{t("landing.footerTeamAgencies")}</li>
@@ -49,24 +49,24 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="mb-4 font-semibold">{t("landing.footerContact")}</h4>
+            <h2 className="mb-4 font-semibold">{t("landing.footerContact")}</h2>
             <p className="mb-3 text-sm text-white/60">
               {t("landing.footerContactText")}
             </p>
             <a
               href="mailto:support@landify.app"
-              className="text-sm font-medium text-indigo-300 hover:text-indigo-200"
+              className="inline-flex min-h-6 items-center break-all text-sm font-medium text-indigo-300 underline underline-offset-2 hover:text-indigo-200"
             >
               support@landify.app
             </a>
           </div>
         </div>
 
-        <div className="mt-4 flex flex-col items-center justify-between gap-4 border-t border-white/5 pt-6 text-xs text-white/40 md:flex-row">
+        <div className="mt-4 flex flex-col items-center justify-between gap-4 border-t border-white/5 pt-6 text-xs text-white/70 md:flex-row">
           <p>
             © {new Date().getFullYear()} Landify. {t("landing.footerRights")}
           </p>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
             <span>{t("landing.footerTag1")}</span>
             <span>{t("landing.footerTag2")}</span>
           </div>

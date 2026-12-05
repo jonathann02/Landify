@@ -1,43 +1,42 @@
 import { useDraggable } from "@dnd-kit/core";
-import { SECTION_DEFINITIONS, SECTION_TYPES, type SectionType } from "../sections/sectionTypes";
+import { Plus } from "lucide-react";
+import { useTranslation } from "../i18n/useTranslation";
+import { sectionLabel, SECTION_TYPES, type SectionType } from "../sections/sectionTypes";
 
-export function SectionPalette() {
+export function SectionPalette({ busy, onAdd }: { busy: boolean; onAdd: (type: SectionType) => void }) {
   return (
-    <div className="space-y-2">
+    <ul className="space-y-2">
       {SECTION_TYPES.map((type) => (
-        <PaletteItem key={type} type={type} />
+        <li key={type}><PaletteItem type={type} busy={busy} onAdd={onAdd} /></li>
       ))}
-    </div>
+    </ul>
   );
 }
 
-function PaletteItem({ type }: { type: SectionType }) {
-  const { setNodeRef, attributes, listeners, transform, isDragging } = useDraggable({
+function PaletteItem({ type, busy, onAdd }: {
+  type: SectionType;
+  busy: boolean;
+  onAdd: (type: SectionType) => void;
+}) {
+  const { t } = useTranslation();
+  const { setNodeRef, listeners, transform, isDragging } = useDraggable({
     id: `palette-${type}`,
     data: { from: "palette", sectionType: type },
+    disabled: busy,
   });
-
-  const definition = SECTION_DEFINITIONS[type];
-  const style = {
-    transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
-  };
 
   return (
     <button
       type="button"
       ref={setNodeRef}
-      style={style}
-      className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
-        isDragging
-          ? "border-indigo-400/60 bg-indigo-500/10 text-white shadow-lg shadow-indigo-900/30"
-          : "border-white/10 bg-white/5 text-white/80 hover:border-white/20 hover:bg-white/10"
-      }`}
-
-      {...attributes}
-      {...listeners}
+      onPointerDown={(event) => listeners?.onPointerDown?.(event)}
+      onClick={() => { if (!busy) onAdd(type); }}
+      aria-disabled={busy}
+      style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined }}
+      className={`relative flex w-full items-center gap-2 rounded-2xl border border-white/40 px-4 py-3 text-left font-semibold text-white hover:bg-white/10 ${isDragging ? "z-10 bg-indigo-900 shadow-lg" : "bg-white/5"}`}
     >
-      <div className="font-semibold text-white">{definition.label}</div>
-      <div className="text-xs text-white/60 capitalize">{type}</div>
+      <Plus size={16} aria-hidden="true" className="shrink-0" />
+      {t("editor.add", { name: t(sectionLabel(type)) })}
     </button>
   );
 }

@@ -1,270 +1,226 @@
-import type { FormEvent } from "react";
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { GlassCard } from "../components/ui/GlassCard";
-import {
-  createSite,
-  deleteSite,
-  getSites,
-  type CreateSitePayload,
-  type SiteSummary,
-} from "../services/siteService";
-
+import { usePageTitle } from "../components/ui/usePageTitle";
+import { createSite, deleteSite, getSites, type SiteSummary } from "../services/siteService";
 import { useTranslation } from "../i18n/useTranslation";
 
-
-type TFunc = ReturnType<typeof useTranslation>["t"];
-
-function formatDate(date: string) {
-    return new Date(date).toLocaleDateString(undefined, {
-        day: "numeric", 
-        month: "short", 
-        year: "numeric", 
-    });
-}
-
-function StatusBadge({ published, t }: { published: boolean; t: TFunc }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
-        published
-          ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/30"
-          : "bg-amber-500/15 text-amber-200 border border-amber-400/30"
-      }`}
-    >
-      <span className="h-2 w-2 rounded-full bg-current opacity-80" />
-      {published ? t("dashboard.statusPublished") : t("dashboard.statusDraft")}
-    </span>
-  );
-}
-
-interface SiteCardProps {
-    site: SiteSummary;
-    onOpen: (id: string) => void; 
-    onDelete: (id: string) => void;
-    isDeleting: boolean;
-    t: TFunc;
-}
-
-function SiteCard({ site, onOpen, onDelete, isDeleting, t }: SiteCardProps) {
-    return (
-        <div role="button" tabIndex={0} onClick={() => onOpen(site.id)}
-        onKeyDown={(e) => {
-            if (e.target !== e.currentTarget) return; 
-            if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen(site.id);
-        }
-      }}
-      className="text-eft h-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70 rounded-3xl">
-
-
-        <GlassCard className="h-full">
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-2">
-            <div className="text-lg font-semibold text-white">{site.name}</div>
-            <div className="text-sm text-white/60">
-              {t("dashboard.updatedPrefix")} {formatDate(site.updatedAt)}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <StatusBadge published={site.isPublished} t={t} />
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete(site.id);
-              }}
-              disabled={isDeleting}
-              className="inline-flex items-center justify-center rounded-full border border-white/20 bg-white/5 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isDeleting ? t("dashboard.deleting") : t("dashboard.delete")}
-            </button>
-          </div>
-        </div>
-      </GlassCard>
-    </div>
-  );
-}
-
-  export function DashboardPage() {
+export function DashboardPage() {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  usePageTitle(t("dashboard.title"));
 
   const [sites, setSites] = useState<SiteSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
+  const [loadError, setLoadError] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
+  const [invalidName, setInvalidName] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-
+  const [createError, setCreateError] = useState(false);
+  const [confirmSite, setConfirmSite] = useState<SiteSummary | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState(false);
+  const [status, setStatus] = useState("");
 
-  const disableSubmit = useMemo(() => name.trim().length === 0 || isCreating, [name, isCreating]);
+  const formToggle = useRef<HTMLButtonElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const siteLinks = useRef(new Map<string, HTMLAnchorElement>());
+  const pendingLinkFocus = useRef<string | null>(null);
 
-  const handleUnauthorized = () => {
+  const handleUnauthorized = useCallback((error: unknown) => {
+    if (!(error instanceof Error) || !/unauthorized|401/i.test(error.message)) return;
     localStorage.removeItem("landify_token");
     navigate("/login");
-    };
+  }, [navigate]);
 
-    useEffect(() => {
-        const load = async () => {
-            setIsLoading(true); 
-            setError(null); 
-            try {
-                const result = await getSites();
-                setSites(result);
-            } catch (err) {
-                const message = err instanceof Error ? err.message : "Failed to load sites."; 
-                setError(message);
-                if (message.toLowerCase().includes("unauthorized") || message.includes("401")) {
-                handleUnauthorized();
-                }
-            } finally {
-                setIsLoading(false);
-            }
-        };
+  useEffect(() => {
+    let active = true;
+    getSites()
+      .then((result) => { if (active) setSites(result); })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(true);
+        handleUnauthorized(error);
+      })
+      .finally(() => { if (active) setIsLoading(false); });
+    return () => { active = false; };
+  }, [handleUnauthorized]);
 
-        load();
-    }, []);
+  useEffect(() => {
+    if (showForm) nameInput.current?.focus();
+  }, [showForm]);
 
+  useEffect(() => {
+    if (!pendingLinkFocus.current) return;
+    siteLinks.current.get(pendingLinkFocus.current)?.focus();
+    pendingLinkFocus.current = null;
+  }, [sites]);
 
-
-
-    const handleCreate = async (e: FormEvent) => {
-    e.preventDefault();
-    if (disableSubmit) return;
+  async function handleCreate(event: FormEvent) {
+    event.preventDefault();
+    if (isCreating) return;
+    setCreateError(false);
+    if (!name.trim()) {
+      setInvalidName(true);
+      nameInput.current?.focus();
+      return;
+    }
 
     setIsCreating(true);
-    setCreateError(null);
+    setStatus("");
     try {
-      const payload: CreateSitePayload = { name: name.trim() };
-      const created = await createSite(payload);
-
-      setSites((prev) => [created, ...prev]);
+      const created = await createSite({ name: name.trim() });
+      pendingLinkFocus.current = created.id;
+      setSites((previous) => [created, ...previous]);
       setName("");
       setShowForm(false);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to create site";
-      setCreateError(message);
-      if (message.toLowerCase().includes("unauthorized") || message.includes("401")) {
-        handleUnauthorized();
-      }
+      setStatus(t("dashboard.created", { name: created.name }));
+    } catch (error) {
+      setCreateError(true);
+      handleUnauthorized(error);
     } finally {
       setIsCreating(false);
     }
-  };
+  }
 
-  const handleOpen = (id: string) => {
-    navigate(`/sites/${id}/editor`);
-  };
+  async function handleDelete(site: SiteSummary) {
+    setDeletingId(site.id);
+    setDeleteError(false);
+    setStatus("");
+    try {
+      await deleteSite(site.id);
+      const index = sites.findIndex((entry) => entry.id === site.id);
+      const next = sites[index + 1] ?? sites[index - 1];
+      if (next) pendingLinkFocus.current = next.id;
+      else formToggle.current?.focus();
+      setSites((previous) => previous.filter((entry) => entry.id !== site.id));
+      setStatus(t("dashboard.deleted", { name: site.name }));
+    } catch (error) {
+      setDeleteError(true);
+      handleUnauthorized(error);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold text-white">{t("dashboard.title")}</h1>
+          <p className="text-sm text-white/70">{t("dashboard.subtitle")}</p>
+        </div>
+        <button
+          type="button"
+          ref={formToggle}
+          aria-expanded={showForm}
+          aria-controls="create-site"
+          onClick={() => setShowForm(!showForm)}
+          className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-white/90"
+        >
+          {t(showForm ? "dashboard.toggleFormClose" : "dashboard.toggleFormOpen")}
+        </button>
+      </div>
 
-    const handleDelete = async (id: string) => {
-        const confirm = window.confirm(t("dashboard.deleteConfirm"));
-        if (!confirm) return;
-
-        setDeletingId(id);
-        setDeleteError(null);
-        try {
-            await deleteSite(id);
-            setSites((prev) => prev.filter((s) => s.id !== id));
-        } catch (err) {
-            const message = err instanceof Error ? err.message : "Failed to delete site.";
-            setDeleteError(message);
-            if (message.toLowerCase().includes("unauthorized") || message.includes("401")) {
-        handleUnauthorized();
-        }
-        } finally {
-            setDeletingId(null);
-        }
-    };
-
-    return (
-        <div className="space-y-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h1 className="text-2xl font-semibold text-white">{t("dashboard.title")}</h1>
-                    <p className="text-sm text-white/70">{t("dashboard.subtitle")}</p>
-                </div>
-
-                <button type="button" onClick={() => setShowForm((v) => !v)}
-                className="inline-flex items-center justify-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70">
-                    {showForm ? t("dashboard.toggleFormClose") : t("dashboard.toggleFormOpen")}
-                </button>
-            </div>
-
-      {showForm && (
-        <GlassCard className="p-6">
-          <form className="space-y-4" onSubmit={handleCreate}>
+      <div id="create-site" hidden={!showForm}>
+        <GlassCard hoverEffect={false} className="p-6">
+          <form className="space-y-4" onSubmit={handleCreate} noValidate>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-white" htmlFor="site-name">
-                {t("dashboard.siteNameLabel")}
-              </label>
+              <label className="text-sm font-medium text-white" htmlFor="site-name">{t("dashboard.siteNameLabel")}</label>
               <input
+                ref={nameInput}
                 id="site-name"
-                type="text"
+                name="site-name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setInvalidName(false);
+                }}
                 placeholder={t("dashboard.siteNamePlaceholder")}
-                className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                className="w-full rounded-xl border bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/70"
                 required
+                maxLength={200}
+                aria-invalid={invalidName}
+                aria-describedby={invalidName ? "site-name-error site-name-hint" : "site-name-hint"}
               />
+              {invalidName && <p id="site-name-error" role="alert" className="text-sm text-red-200">{t("dashboard.nameError")}</p>}
+              <p id="site-name-hint" className="text-xs text-white/70">{t("dashboard.createNote")}</p>
             </div>
-
-            {createError && (
-            <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
-                {createError}
-              </div>
-            )}
-
-            <div className="flex items-center gap-3">
-             <button type="submit" disabled={disableSubmit}
-              className="inline-flex items-center justify-center rounded-full bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60">
-                {isCreating ? t("dashboard.creating") : t("dashboard.createSubmit")}
-              </button>
-              <p className="text-xs text-white/50">{t("dashboard.createNote")}</p>
-            </div>
+            {createError && <p role="alert" className="text-sm text-red-200">{t("dashboard.createError")}</p>}
+            <button type="submit" aria-disabled={isCreating} className="rounded-full bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-600">
+              {t(isCreating ? "dashboard.creating" : "dashboard.createSubmit")}
+            </button>
           </form>
         </GlassCard>
-      )}
+      </div>
 
-      {deleteError && ( 
-        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
-            {deleteError}
-        </div>
-      )}
+      <p role="status" className="sr-only">
+        {isLoading ? t("dashboard.loading") : isCreating ? t("dashboard.creating") : deletingId ? t("dashboard.deleting") : status}
+      </p>
+      {deleteError && <p role="alert" className="rounded-xl border border-red-400/50 p-3 text-red-200">{t("dashboard.deleteError")}</p>}
 
-        {isLoading ? (
-         <div className="text-white/70">{t("dashboard.loading")}</div>
-      ) : error ? (
-        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
-          {error}
-        </div>
+      {isLoading ? (
+        <p aria-hidden="true" className="text-white/70">{t("dashboard.loading")}</p>
+      ) : loadError ? (
+        <p role="alert" className="rounded-xl border border-red-400/50 p-3 text-red-200">{t("dashboard.error")}</p>
       ) : sites.length === 0 ? (
-        <GlassCard className="p-6 text-center text-white/70">
-          <div className="text-lg font-semibold text-white">{t("dashboard.emptyTitle")}</div>
-          <p className="mt-2 text-sm text-white/60">{t("dashboard.emptySubtitle")}</p>
+        <GlassCard className="p-6 text-center text-white/80">
+          <h2 className="text-lg font-semibold text-white">{t("dashboard.emptyTitle")}</h2>
+          <p className="mt-2 text-sm">{t("dashboard.emptySubtitle")}</p>
         </GlassCard>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {sites.map((site) => (
-            <SiteCard
-              key={site.id}
-              site={site}
-              onOpen={handleOpen}
-              onDelete={handleDelete}
-              isDeleting={deletingId === site.id}
-              t={t}
-            />
+            <li key={site.id} className="min-w-0">
+              <GlassCard className="h-full p-5">
+                <h2 className="break-words text-lg font-semibold text-white">
+                  <Link
+                    to={`/sites/${site.id}/editor`}
+                    className="underline underline-offset-4"
+                    ref={(link) => {
+                      if (link) siteLinks.current.set(site.id, link);
+                      else siteLinks.current.delete(site.id);
+                    }}
+                  >
+                    {site.name}
+                  </Link>
+                </h2>
+                <p className="mt-2 text-sm text-white/70">
+                  {t("dashboard.updatedPrefix")}{" "}
+                  <time dateTime={site.updatedAt}>
+                    {new Date(site.updatedAt).toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" })}
+                  </time>
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${site.isPublished ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200" : "border-amber-400/50 bg-amber-500/15 text-amber-200"}`}>
+                    {t(site.isPublished ? "dashboard.statusPublished" : "dashboard.statusDraft")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => { if (!deletingId) setConfirmSite(site); }}
+                    aria-disabled={Boolean(deletingId)}
+                    aria-label={t("dashboard.deleteNamed", { name: site.name })}
+                    className="rounded-full border border-white/50 px-3 py-1.5 text-xs font-semibold hover:bg-white/10"
+                  >
+                    {t("dashboard.delete")}
+                  </button>
+                </div>
+              </GlassCard>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
+      <ConfirmDialog
+        open={Boolean(confirmSite)}
+        title={t("dashboard.delete")}
+        description={t("dashboard.deleteConfirm")}
+        onClose={(confirmed) => {
+          if (confirmed && confirmSite) void handleDelete(confirmSite);
+          setConfirmSite(null);
+        }}
+      />
     </div>
   );
 }

@@ -1,5 +1,5 @@
-import { Route, Routes } from "react-router-dom";
-
+import { useEffect, useRef } from "react";
+import { Route, Routes, useLocation } from "react-router-dom";
 
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -9,32 +9,43 @@ import { AppLayout } from "./layouts/AppLayout";
 import { DashboardPage } from "./pages/DashboardPage";
 import { SiteEditorPage } from "./pages/SiteEditorPage";
 import { PublicSitePage } from "./pages/PublicSitePage";
-
-
+import { useTranslation } from "./i18n/useTranslation";
+import { usePageTitle } from "./components/ui/usePageTitle";
 
 function App() {
+  const { pathname } = useLocation();
+  const previousPath = useRef(pathname);
+  const { t } = useTranslation();
+
+  useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    window.scrollTo(0, 0);
+    document.getElementById("main-content")?.focus({ preventScroll: true });
+  }, [pathname]);
+
   return (
-    <Routes>
-      <Route path="/" element={<LandingPage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
-      <Route path="/s/:slug" element={<PublicSitePage />} />
-
-      <Route 
-      element={
-        <RequireAuth>
-          <AppLayout />
-        </RequireAuth>
-      }
-      >
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/sites/:siteId/editor" element={<SiteEditorPage />} />
+    <>
+      <a className="skip-link" href="#main-content">{t("nav.skip")}</a>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/s/:slug" element={<PublicSitePage />} />
+        <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/sites/:siteId/editor" element={<SiteEditorPage />} />
         </Route>
-
-
-     
-    </Routes>
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
   );
+}
+
+function NotFound() {
+  const { t } = useTranslation();
+  usePageTitle(t("common.notFound"));
+  return <main id="main-content" tabIndex={-1} className="p-6"><h1>{t("common.notFound")}</h1></main>;
 }
 
 export default App;

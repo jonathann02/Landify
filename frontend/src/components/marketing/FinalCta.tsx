@@ -13,10 +13,8 @@ export function FinalCta() {
           {t("landing.finalCtaSubtitle")}
         </p>
 
-        <RouterLink to="/register">
-          <button className="rounded-full bg-white px-8 py-3 text-sm font-semibold text-black transition hover:bg-white/90">
-            {t("nav.getStarted")}
-          </button>
+        <RouterLink to="/register" className="inline-flex rounded-full bg-white px-8 py-3 text-sm font-semibold text-black transition hover:bg-white/90">
+          {t("nav.getStarted")}
         </RouterLink>
       </div>
 

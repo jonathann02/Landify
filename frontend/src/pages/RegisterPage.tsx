@@ -1,11 +1,12 @@
 import type { FormEvent } from "react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { GlassCard } from "../components/ui/GlassCard";
 import { API_BASE_URL } from "../config/api";
 import { useEffect } from "react";
 import { useTranslation } from "../i18n/useTranslation";
+import { usePageTitle } from "../components/ui/usePageTitle";
 
 type RegisterResponse =
   | { token: string; user: { id: string; email: string } }
@@ -14,6 +15,8 @@ type RegisterResponse =
 export function RegisterPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  usePageTitle(t("auth.registerTitle"));
+  const form = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -37,9 +40,11 @@ export function RegisterPage() {
 
   const validate = () => {
     const errors: typeof fieldErrors = {};
-    if (!isValidEmail) errors.email = "Enter a valid email address.";
-    if (password.trim().length < 8) errors.password = "Password must be at least 8 characters.";
-    if (confirmPassword !== password) errors.confirmPassword = "Passwords must match.";
+    if (!isValidEmail) errors.email = t("auth.emailError");
+    if (password.length < 8 || !/[a-z]/.test(password) || !/\d/.test(password)) {
+      errors.password = t("auth.passwordRequirement");
+    }
+    if (!confirmPassword || confirmPassword !== password) errors.confirmPassword = t("auth.confirmError");
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -47,7 +52,11 @@ export function RegisterPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setApiError(null);
-    if (!validate()) return;
+    if (isLoading) return;
+    if (!validate()) {
+      requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -59,10 +68,7 @@ export function RegisterPage() {
 
       const data: RegisterResponse = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const message = (data as { error?: string; message?: string }).error
-          ?? (data as { message?: string }).message
-          ?? "Something went wrong. Please try again.";
-        setApiError(message);
+        setApiError(t(res.status === 400 ? "auth.registerError" : "auth.requestError"));
         return;
       }
 
@@ -74,14 +80,14 @@ export function RegisterPage() {
         navigate("/login", { state: { email } });
       }
     } catch {
-      setApiError("Something went wrong. Please try again.");
+      setApiError(t("auth.requestError"));
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <main className="relative min-h-screen bg-black text-white">
+    <main id="main-content" tabIndex={-1} aria-labelledby="auth-title" className="relative min-h-screen bg-black text-white">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="animate-blob absolute left-[-20%] top-[-10%] h-[45vw] w-[45vw] rounded-full bg-indigo-700/20 blur-[120px]" />
         <div className="animate-blob absolute right-[-15%] top-[30%] h-[40vw] w-[40vw] rounded-full bg-purple-700/15 blur-[120px]" />
@@ -89,9 +95,9 @@ export function RegisterPage() {
       </div>
 
       <div className="relative z-10 flex min-h-screen items-center justify-center px-4">
-        <GlassCard className="w-full max-w-md">
+        <GlassCard hoverEffect={false} className="w-full max-w-md">
           <div className="mb-8 text-center">
-            <h1 className="text-3xl font-bold md:text-4xl">{t("auth.registerTitle")}</h1>
+            <h1 id="auth-title" className="text-3xl font-bold md:text-4xl">{t("auth.registerTitle")}</h1>
             <p className="mt-3 text-sm text-white/70">{t("auth.registerSubtitle")}</p>
           </div>
 
@@ -99,19 +105,21 @@ export function RegisterPage() {
             <div
               className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
               role="alert"
-              aria-live="polite"
             >
               {apiError}
             </div>
           )}
 
-          <form className="space-y-4" onSubmit={handleSubmit}>
+          <form ref={form} noValidate className="space-y-4" onSubmit={handleSubmit}>
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor="email">
                 {t("auth.email")}
               </label>
               <input
                 id="email"
+                name="email"
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? "email-error" : undefined}
                 type="email"
                 autoComplete="email"
                 className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
@@ -120,7 +128,7 @@ export function RegisterPage() {
                 required
               />
               {fieldErrors.email && (
-                <p className="text-sm text-red-300" aria-live="polite">
+                <p id="email-error" className="text-sm text-red-300" role="alert">
                   {fieldErrors.email}
                 </p>
               )}
@@ -132,6 +140,9 @@ export function RegisterPage() {
               </label>
               <input
                 id="password"
+                name="password"
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? "password-error" : "password-hint"}
                 type="password"
                 autoComplete="new-password"
                 className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
@@ -140,11 +151,13 @@ export function RegisterPage() {
                 required
               />
               {fieldErrors.password && (
-                <p className="text-sm text-red-300" aria-live="polite">
+                <p id="password-error" className="text-sm text-red-300" role="alert">
                   {fieldErrors.password}
                 </p>
               )}
-              <p className="text-xs text-white/50">{t("auth.passwordRequirement")}</p>
+              {!fieldErrors.password && (
+                <p id="password-hint" className="text-xs text-white/70">{t("auth.passwordRequirement")}</p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -153,18 +166,18 @@ export function RegisterPage() {
               </label>
               <input
                 id="confirmPassword"
+                name="confirm-password"
+                aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                aria-describedby={fieldErrors.confirmPassword ? "confirm-password-error" : undefined}
                 type="password"
                 autoComplete="new-password"
                 className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSubmit(e);
-                }}
               />
               {fieldErrors.confirmPassword && (
-                <p className="text-sm text-red-300" aria-live="polite">
+                <p id="confirm-password-error" className="text-sm text-red-300" role="alert">
                   {fieldErrors.confirmPassword}
                 </p>
               )}
@@ -172,16 +185,17 @@ export function RegisterPage() {
 
             <button
               type="submit"
-              disabled={isLoading}
+              aria-disabled={isLoading}
               className="flex w-full items-center justify-center rounded-full bg-white px-4 py-3 text-sm font-semibold text-black transition-all hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-70"
             >
               {isLoading ? t("auth.registerLoading") : t("auth.registerButton")}
             </button>
           </form>
+          <p role="status" className="sr-only">{isLoading ? t("auth.registerLoading") : ""}</p>
 
           <div className="mt-6 text-center text-sm text-white/70">
             {t("auth.haveAccount")}{" "}
-            <Link to="/login" className="font-semibold text-indigo-300 hover:text-indigo-200">
+            <Link to="/login" className="inline-flex min-h-6 items-center font-semibold text-indigo-300 underline underline-offset-2 hover:text-indigo-200">
               {t("auth.loginLink")}
             </Link>
           </div>

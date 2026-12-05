@@ -1,5 +1,17 @@
 export type SectionType = "hero" | "features" | "cta";
 
+const sectionLabels = {
+  hero: "section.hero",
+  features: "section.features",
+  cta: "section.cta",
+} as const;
+
+export function sectionLabel(type: string) {
+  return Object.hasOwn(sectionLabels, type)
+    ? sectionLabels[type as SectionType]
+    : "section.unsupported";
+}
+
 interface BaseSectionContent {
   heading?: string;
   subheading?: string;

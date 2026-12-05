@@ -1,6 +1,7 @@
 import {
   type PropsWithChildren,
   useCallback,
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -32,6 +33,10 @@ export function LanguageProvider({ children }: PropsWithChildren) {
     }),
     [language, handleSetLanguage],
   );
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

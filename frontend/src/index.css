@@ -62,10 +62,75 @@
   }
 
   .animate-blob {
-    animation: blob 7s infinite;
+    animation: blob 5s ease-in-out;
+  }
+}
+
+:is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid #c7d2fe;
+  outline-offset: 3px;
+}
+
+:is(input, textarea) {
+  border-color: #858aa0;
+}
+
+:is(input, textarea)[aria-invalid="true"] {
+  border-color: #fca5a5;
+}
+
+.skip-link {
+  @apply sr-only;
+}
+
+.skip-link:focus {
+  @apply not-sr-only fixed left-4 top-4 z-[100] rounded-lg bg-white px-4 py-2 font-semibold text-black;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  #root :where(*) {
+    background-color: transparent;
+    color: CanvasText;
   }
 
-  .animate-float {
-    animation: float 6s ease-in-out infinite;
+  body, #root, #root :where(dialog, .glass) {
+    background-color: Canvas;
+    color: CanvasText;
+  }
+
+  #root :where(a, a *) {
+    color: LinkText;
+  }
+
+  #root :where(button, button *) {
+    color: ButtonText;
+  }
+
+  #root :where(button) {
+    background-color: ButtonFace;
+    border: 1px solid ButtonText;
+  }
+
+  #root :where(input, textarea) {
+    background-color: Field;
+    color: FieldText;
+    border-color: FieldText;
+  }
+
+  #root :where([aria-disabled="true"], [aria-disabled="true"] *) {
+    color: GrayText;
+    opacity: 1;
+  }
+
+  :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+    outline-color: Highlight;
   }
 }

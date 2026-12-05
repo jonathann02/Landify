@@ -20,7 +20,7 @@ export function AppLayout() {
 
       <div className="relative z-10">
         <header className="border-b border-white/10 bg-black/60 backdrop-blur-xl">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
             <Link to="/dashboard" className="flex items-center gap-2">
               <div className="h-9 w-9 rounded-2xl bg-white/10 backdrop-blur-lg" />
               <div>
@@ -29,7 +29,7 @@ export function AppLayout() {
               </div>
             </Link>
 
-            <nav className="flex items-center gap-3">
+            <nav aria-label={t("nav.primary")} className="flex flex-wrap items-center gap-3">
               <LanguageSwitcher />
               <NavLink
                 to="/dashboard"
@@ -46,7 +46,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="w-full px-4 py-8">
+        <main id="main-content" tabIndex={-1} className="w-full px-4 py-8">
           <div className="w-full">
             <Outlet />
           </div>

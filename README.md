@@ -141,6 +141,12 @@ Projektet har inget separat frontendtestkommando eller .NET-testprojekt. Registr
 
 Frontendens produktionsbygge använder `VITE_API_URL` när den är angiven. Förhandsgranska ett lokalt bygge med `npm.cmd --prefix frontend run preview` efter att ha byggt med `VITE_API_URL` borttagen eller satt till `http://localhost:5111/api`. Stäng utvecklingsservern först eftersom båda använder port 5174.
 
+### Kontrollera tillgänglighet
+
+Gå igenom registrering, inloggning och editorn med Tab, Skift+Tab, Enter och mellanslag. Lägg till två sektioner från paletten och flytta dem med Upp och Ned. Prova även ett draghandtag med mellanslag, piltangenter och mellanslag igen. Escape avbryter dragningen. Spara, flytta och radera en sektion och kontrollera att status och fokus följer åtgärden. Öppna den publicerade sidan i en separat session och kontrollera rubriknivåer, länkar och omflöde vid 320 CSS-pixlar. Komplettera med axe och ett skärmläsarprov. [WCAG 2.2](https://www.w3.org/TR/wcag22/)
+
+På publicerade sidor skapar webbplatsnamnet sidans huvudrubrik och sektionerna får underrubriker. Länkar behöver både beskrivande länktext och en giltig adress för att visas. Författaren behöver kontrollera formuleringar, länkarnas faktiska mål och språkväxlingar i eget innehåll. Editorn har inget separat språkfält för publicerat innehåll.
+
 ### Azure och GitHub Actions
 
 Azure App Service använder `ConnectionStrings:DefaultConnection` och `Jwt:Secret` från sin miljökonfiguration. Azure Static Web Apps får API-adressen via `VITE_API_URL` i frontendens workflow. Backendens workflow kan driftsätta vid push till `main` och vid manuell start. Frontendens workflow hanterar pushar till `main` och pull requests mot `main`. Lokal uppstart kräver inga Azure-resurser eller GitHub Actions.

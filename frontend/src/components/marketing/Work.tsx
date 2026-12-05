@@ -1,10 +1,11 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { GlassCard } from "../ui/GlassCard";
 import type { TranslationKey } from "../../i18n";
 import { useTranslation } from "../../i18n/useTranslation";
 
 const useCases: {
   titleKey: TranslationKey;
+  imageAltKey: TranslationKey;
   categoryKey: TranslationKey;
   descriptionKey: TranslationKey;
   badges: TranslationKey[];
@@ -12,6 +13,7 @@ const useCases: {
 }[] = [
   {
     titleKey: "landing.useCase1Title",
+    imageAltKey: "landing.useCase1Alt",
     categoryKey: "landing.useCase1Category",
     descriptionKey: "landing.useCase1Desc",
     badges: ["landing.useCase1Badge1", "landing.useCase1Badge2"],
@@ -19,6 +21,7 @@ const useCases: {
   },
   {
     titleKey: "landing.useCase2Title",
+    imageAltKey: "landing.useCase2Alt",
     categoryKey: "landing.useCase2Category",
     descriptionKey: "landing.useCase2Desc",
     badges: ["landing.useCase2Badge1", "landing.useCase2Badge2"],
@@ -26,6 +29,7 @@ const useCases: {
   },
   {
     titleKey: "landing.useCase3Title",
+    imageAltKey: "landing.useCase3Alt",
     categoryKey: "landing.useCase3Category",
     descriptionKey: "landing.useCase3Desc",
     badges: ["landing.useCase3Badge1", "landing.useCase3Badge2"],
@@ -35,10 +39,12 @@ const useCases: {
 
 export function Work() {
   const { t } = useTranslation();
+  const reduceMotion = useReducedMotion();
 
   return (
     <section
       id="use-cases"
+      tabIndex={-1}
       className="relative overflow-hidden py-32"
     >
       <div className="pointer-events-none absolute inset-0">
@@ -49,7 +55,7 @@ export function Work() {
         <div className="mb-20 flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
           <div>
             <motion.h2
-              initial={{ opacity: 0, y: 20 }}
+              initial={reduceMotion ? false : { opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               className="mb-6 text-4xl font-bold md:text-6xl"
@@ -57,7 +63,7 @@ export function Work() {
               {t("landing.workTitle")}
             </motion.h2>
             <motion.p
-              initial={{ opacity: 0, y: 20 }}
+              initial={reduceMotion ? false : { opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.1 }}
@@ -67,35 +73,31 @@ export function Work() {
             </motion.p>
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-          >
+          <div>
             <a
               href="#templates"
-              className="rounded-full border border-white/20 px-6 py-3 text-sm font-medium hover:bg-white/10 transition-colors"
+              className="inline-flex rounded-full border border-white/50 px-6 py-3 text-sm font-medium hover:bg-white/10 transition-colors"
             >
                 {t("landing.workExploreTemplates")}
             </a>
-          </motion.div>
+          </div>
         </div>
 
         <div className="space-y-10">
           {useCases.map((useCase) => (
             <motion.div
               key={useCase.titleKey}
-              initial={{ opacity: 0, y: 40 }}
+              initial={reduceMotion ? false : { opacity: 0, y: 40 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-100px" }}
               transition={{ duration: 0.8 }}
             >
               <GlassCard className="p-0 overflow-hidden group">
                 <div className="grid gap-0 md:grid-cols-2">
-                  <div className="relative p-10">
+                  <div className="relative p-5 sm:p-10">
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-indigo-500/10 to-purple-500/10 opacity-0 transition-opacity duration-700 group-hover:opacity-100" />
                     <div className="relative z-10">
-                      <span className="mb-4 block text-sm font-medium uppercase tracking-wider text-white/50">
+                      <span className="mb-4 block text-sm font-medium uppercase tracking-wider text-white/70">
                         {t(useCase.categoryKey)}
                       </span>
                       <h3 className="mb-6 text-3xl font-bold md:text-4xl group-hover:translate-x-2 transition-transform duration-500">
@@ -121,6 +123,7 @@ export function Work() {
                    <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-white/10 bg-slate-950/60 aspect-[16/10]">
                    <img
                    src={useCase.imageSrc}
+                   alt={t(useCase.imageAltKey)}
                    loading="lazy"
                    decoding="async"
                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"

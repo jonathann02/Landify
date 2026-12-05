@@ -21,7 +21,7 @@ export function Templates() {
   const { t } = useTranslation();
 
   return (
-    <section id="templates" className="py-32">
+    <section id="templates" tabIndex={-1} className="py-32">
       <div className="container mx-auto px-6">
         <div className="mb-12">
           <h2 className="text-4xl font-bold md:text-5xl">{t("landing.templatesTitle")}</h2>

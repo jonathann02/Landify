@@ -1,11 +1,12 @@
 import type { FormEvent } from "react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { GlassCard } from "../components/ui/GlassCard";
 import { API_BASE_URL } from "../config/api";
 import { useEffect } from "react";
 import { useTranslation } from "../i18n/useTranslation";
+import { usePageTitle } from "../components/ui/usePageTitle";
 
 type LoginResponse =
   | { token: string; user: { id: string; email: string } }
@@ -14,6 +15,8 @@ type LoginResponse =
 export function LoginPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  usePageTitle(t("auth.loginTitle"));
+  const form = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -34,8 +37,8 @@ export function LoginPage() {
 
   const validate = () => {
     const errors: { email?: string; password?: string } = {};
-    if (!isValidEmail) errors.email = "Enter a valid email address.";
-    if (password.trim().length < 8) errors.password = "Password must be at least 8 characters.";
+    if (!isValidEmail) errors.email = t("auth.emailError");
+    if (!password) errors.password = t("auth.passwordRequired");
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -43,7 +46,11 @@ export function LoginPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setApiError(null);
-    if (!validate()) return;
+    if (isLoading) return;
+    if (!validate()) {
+      requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -55,26 +62,25 @@ export function LoginPage() {
 
       const data: LoginResponse = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const message = (data as { error?: string; message?: string }).error
-          ?? (data as { message?: string }).message
-          ?? "Something went wrong. Please try again.";
-        setApiError(message);
+        setApiError(t(res.status === 401 ? "auth.loginError" : "auth.requestError"));
         return;
       }
 
       if ("token" in data && typeof data.token === "string") {
         localStorage.setItem("landify_token", data.token);
+        navigate("/dashboard");
+      } else {
+        setApiError(t("auth.missingToken"));
       }
-      navigate("/dashboard");
     } catch {
-      setApiError("Something went wrong. Please try again.");
+      setApiError(t("auth.requestError"));
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <main className="relative min-h-screen bg-black text-white">
+    <main id="main-content" tabIndex={-1} aria-labelledby="auth-title" className="relative min-h-screen bg-black text-white">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="animate-blob absolute left-[-20%] top-[-10%] h-[45vw] w-[45vw] rounded-full bg-indigo-700/20 blur-[120px]" />
         <div className="animate-blob absolute right-[-15%] top-[30%] h-[40vw] w-[40vw] rounded-full bg-purple-700/15 blur-[120px]" />
@@ -82,9 +88,9 @@ export function LoginPage() {
       </div>
 
       <div className="relative z-10 flex min-h-screen items-center justify-center px-4">
-        <GlassCard className="w-full max-w-md">
+        <GlassCard hoverEffect={false} className="w-full max-w-md">
           <div className="mb-8 text-center">
-            <h1 className="text-3xl font-bold md:text-4xl">{t("auth.loginTitle")}</h1>
+            <h1 id="auth-title" className="text-3xl font-bold md:text-4xl">{t("auth.loginTitle")}</h1>
             <p className="mt-3 text-sm text-white/70">{t("auth.loginSubtitle")}</p>
           </div>
 
@@ -92,19 +98,21 @@ export function LoginPage() {
             <div
               className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
               role="alert"
-              aria-live="polite"
             >
               {apiError}
             </div>
           )}
 
-          <form className="space-y-4" onSubmit={handleSubmit}>
+          <form ref={form} noValidate className="space-y-4" onSubmit={handleSubmit}>
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor="email">
                 {t("auth.email")}
               </label>
               <input
                 id="email"
+                name="email"
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? "email-error" : undefined}
                 type="email"
                 autoComplete="email"
                 className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
@@ -113,7 +121,7 @@ export function LoginPage() {
                 required
               />
               {fieldErrors.email && (
-                <p className="text-sm text-red-300" aria-live="polite">
+                <p id="email-error" className="text-sm text-red-300" role="alert">
                   {fieldErrors.email}
                 </p>
               )}
@@ -125,18 +133,18 @@ export function LoginPage() {
               </label>
               <input
                 id="password"
+                name="password"
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? "password-error" : undefined}
                 type="password"
                 autoComplete="current-password"
                 className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSubmit(e);
-                }}
               />
               {fieldErrors.password && (
-                <p className="text-sm text-red-300" aria-live="polite">
+                <p id="password-error" className="text-sm text-red-300" role="alert">
                   {fieldErrors.password}
                 </p>
               )}
@@ -144,16 +152,17 @@ export function LoginPage() {
 
             <button
               type="submit"
-              disabled={isLoading}
+              aria-disabled={isLoading}
               className="flex w-full items-center justify-center rounded-full bg-white px-4 py-3 text-sm font-semibold text-black transition-all hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-70"
             >
               {isLoading ? t("auth.loginLoading") : t("auth.loginButton")}
             </button>
           </form>
+          <p role="status" className="sr-only">{isLoading ? t("auth.loginLoading") : ""}</p>
 
           <div className="mt-6 text-center text-sm text-white/70">
             {t("auth.noAccount")}{" "}
-            <Link to="/register" className="font-semibold text-indigo-300 hover:text-indigo-200">
+            <Link to="/register" className="inline-flex min-h-6 items-center font-semibold text-indigo-300 underline underline-offset-2 hover:text-indigo-200">
               {t("auth.createOne")}
             </Link>
           </div>

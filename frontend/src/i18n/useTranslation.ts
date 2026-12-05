@@ -4,7 +4,10 @@ import { useLanguage } from "./LanguageContext";
 export function useTranslation() {
   const { language } = useLanguage();
   return {
-    t: (key: TranslationKey) => translate(language, key),
+    t: (key: TranslationKey, values?: Record<string, string | number>) =>
+      translate(language, key).replace(/\{(\w+)\}/g, (match, name: string) =>
+        String(values?.[name] ?? match),
+      ),
     language,
   };
 }

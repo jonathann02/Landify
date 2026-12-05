@@ -1,103 +1,131 @@
-import { useDroppable } from "@dnd-kit/core";
+import { useDndContext, useDroppable } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { SECTION_DEFINITIONS, type SectionType } from "../sections/sectionTypes";
-import type { Section } from "../services/sectionService";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { SectionRenderer } from "./SectionRenderer";
-import { useSortable } from "@dnd-kit/sortable";
+import { GripVertical } from "lucide-react";
 import { useTranslation } from "../i18n/useTranslation";
-
+import { sectionLabel } from "../sections/sectionTypes";
+import type { Section } from "../services/sectionService";
+import { SectionRenderer } from "./SectionRenderer";
 
 interface SectionCanvasProps {
-    sections: Section[]; 
-    selectedId: string | null;
-    onSelect: (id: string) => void;
-
-}
-
-export function SectionCanvas({ sections, selectedId, onSelect }: SectionCanvasProps) {
-    const { setNodeRef, isOver } = useDroppable({
-        id: "canvas", 
-    }); 
-    const { t } = useTranslation();
-
-    return (
-            <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full space-y-6">
-        <div
-          ref={setNodeRef}
-          className={`w-full min-h-[320px] rounded-2xl border border-white/10 bg-white/5 p-3 transition ${
-            isOver ? "border-indigo-400/60 bg-indigo-500/5" : ""
-          }`}
-        >
-          {sections.length === 0 ? (
-            <div className="flex h-full min-h-[200px] items-center justify-center text-sm text-white/60">
-              {t("editor.canvasEmpty")}
-            </div>
-          ) : (
-            <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-              <div className="space-y-4">
-                {sections.map((section) => (
-                  <SectionCard
-                    key={section.id}
-                    section={section}
-                    selected={selectedId === section.id}
-                    onSelect={onSelect}
-                  />
-                ))}
-              </div>
-            </SortableContext>
-          )}
-        </div>
-      </div>
-    </div>
-
-    ); 
-}
-
-function SectionCard({
-  section,
-  selected,
-  onSelect,
-}: {
-  section: Section;
-  selected: boolean;
+  sections: Section[];
+  selectedId: string | null;
+  busy: boolean;
   onSelect: (id: string) => void;
-}) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: section.id,
-    data: { from: "canvas" },
+  onMove: (id: string, offset: number) => void;
+}
+
+export function SectionCanvas({ sections, selectedId, busy, onSelect, onMove }: SectionCanvasProps) {
+  const { active } = useDndContext();
+  const { setNodeRef, isOver } = useDroppable({
+    id: "canvas",
+    disabled: active?.data.current?.from === "canvas",
   });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
-  const type = section.type as SectionType;
-  const definition = SECTION_DEFINITIONS[type];
+  const { t } = useTranslation();
 
   return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={`rounded-xl border px-4 py-3 text-left transition ${
-        selected
-          ? "border-indigo-400/60 bg-indigo-500/10 text-white"
-          : "border-white/10 bg-white/5 text-white/80 hover:border-white/20 hover:bg-white/10"
-      } ${isDragging ? "scale-[1.01] shadow-lg shadow-indigo-900/40" : ""}`}
-      onClick={() => onSelect(section.id)}
-      {...attributes}
-      {...listeners}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="font-semibold text-white">{definition?.label ?? section.type}</div>
-        <div className="text-xs text-white/50">Order {section.sortOrder}</div>
-      </div>
-
-            <div className="mt-3 rounded-2xl border border-white/10 bg-white/5 p-3">
-        <SectionRenderer section={section} />
-      </div>
+    <div ref={setNodeRef} className={`min-h-[200px] rounded-2xl border bg-white/5 p-2 sm:p-3 ${isOver ? "border-indigo-300" : "border-white/20"}`}>
+      {sections.length === 0 ? (
+        <p className="flex min-h-[180px] items-center justify-center p-2 text-center text-sm text-white/80">
+          {t("editor.canvasEmpty")}
+        </p>
+      ) : (
+        <SortableContext items={sections.map((section) => section.id)} strategy={verticalListSortingStrategy}>
+          <ol className="space-y-4">
+            {sections.map((section, index) => (
+              <SectionCard
+                key={section.id}
+                section={section}
+                index={index}
+                count={sections.length}
+                selected={selectedId === section.id}
+                busy={busy}
+                onSelect={onSelect}
+                onMove={onMove}
+              />
+            ))}
+          </ol>
+        </SortableContext>
+      )}
     </div>
+  );
+}
+
+function SectionCard({ section, index, count, selected, busy, onSelect, onMove }: {
+  section: Section;
+  index: number;
+  count: number;
+  selected: boolean;
+  busy: boolean;
+  onSelect: SectionCanvasProps["onSelect"];
+  onMove: SectionCanvasProps["onMove"];
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id: section.id, data: { from: "canvas" }, disabled: { draggable: busy || count < 2, droppable: busy } });
+
+  const { t } = useTranslation();
+  const name = t(sectionLabel(section.type));
+  const position = index + 1;
+  const controlClass = "min-h-8 rounded-lg border border-white/50 px-2 py-1 text-sm hover:bg-white/10 aria-disabled:opacity-60";
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`relative rounded-xl border p-3 text-white ${selected ? "border-indigo-300 bg-indigo-500/10" : "border-white/30 bg-white/5"} ${isDragging ? "z-10 shadow-lg shadow-indigo-950" : ""}`}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-semibold">{name}</h3>
+        <p className="text-sm text-white/80">
+          {selected && <span className="mr-2 font-semibold">{t("editor.selected")}{" "}</span>}
+          {t("editor.position", { position })}
+        </p>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={controlClass}
+          aria-label={t("editor.edit", { name, position })}
+          aria-current={selected ? "true" : undefined}
+          aria-controls="section-inspector"
+          aria-disabled={busy}
+          onClick={() => { if (!busy) onSelect(section.id); }}
+        >
+          {t("editor.editButton")}
+        </button>
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...listeners}
+          aria-describedby={attributes["aria-describedby"]}
+          aria-label={t("editor.drag", { name, position })}
+          aria-disabled={busy || count < 2}
+          className={`${controlClass} touch-none`}
+        >
+          <GripVertical size={18} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className={controlClass}
+          aria-label={t("editor.moveUp", { name, position })}
+          aria-disabled={busy || index === 0}
+          onClick={() => { if (!busy && index > 0) onMove(section.id, -1); }}
+        >
+          {t("editor.up")}
+        </button>
+        <button
+          type="button"
+          className={controlClass}
+          aria-label={t("editor.moveDown", { name, position })}
+          aria-disabled={busy || position === count}
+          onClick={() => { if (!busy && position < count) onMove(section.id, 1); }}
+        >
+          {t("editor.down")}
+        </button>
+      </div>
+      <div className="mt-3 rounded-xl border border-white/20 bg-white/5 p-2">
+        <SectionRenderer section={section} preview />
+      </div>
+    </li>
   );
 }
