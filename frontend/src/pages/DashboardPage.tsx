@@ -5,6 +5,8 @@ import { GlassCard } from "../components/ui/GlassCard";
 import { usePageTitle } from "../components/ui/usePageTitle";
 import { createSite, deleteSite, getSites, type SiteSummary } from "../services/siteService";
 import { useTranslation } from "../i18n/useTranslation";
+import { clearAuthToken } from "../api/authToken";
+import { hasHttpStatus } from "../api/client";
 
 export function DashboardPage() {
   const navigate = useNavigate();
@@ -30,22 +32,23 @@ export function DashboardPage() {
   const pendingLinkFocus = useRef<string | null>(null);
 
   const handleUnauthorized = useCallback((error: unknown) => {
-    if (!(error instanceof Error) || !/unauthorized|401/i.test(error.message)) return;
-    localStorage.removeItem("landify_token");
+    if (!hasHttpStatus(error, 401)) return;
+    clearAuthToken();
     navigate("/login");
   }, [navigate]);
 
   useEffect(() => {
-    let active = true;
-    getSites()
-      .then((result) => { if (active) setSites(result); })
+    const controller = new AbortController();
+    const { signal } = controller;
+    getSites(signal)
+      .then((result) => { if (!signal.aborted) setSites(result); })
       .catch((error: unknown) => {
-        if (!active) return;
+        if (signal.aborted) return;
         setLoadError(true);
         handleUnauthorized(error);
       })
-      .finally(() => { if (active) setIsLoading(false); });
-    return () => { active = false; };
+      .finally(() => { if (!signal.aborted) setIsLoading(false); });
+    return () => controller.abort();
   }, [handleUnauthorized]);
 
   useEffect(() => {

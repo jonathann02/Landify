@@ -1,7 +1,6 @@
-import { API_BASE_URL } from "../config/api";
-import type { Section } from "./sectionService";
-import type { SectionDto } from "./sectionService";
-import { mapSectionDto } from "./sectionService";
+import { apiJson, apiVoid } from "../api/client";
+import { decodeArray, isRecord } from "../api/json";
+import { decodeSection, type Section } from "./sectionService";
 
 export interface SiteSummary {
   id: string;
@@ -13,91 +12,57 @@ export interface SiteSummary {
   updatedAt: string;
 }
 
-export type Site = SiteSummary; 
-
 export interface SiteWithSections extends SiteSummary {
-    sections: Section[]; 
+  sections: Section[];
 }
 
 export interface CreateSitePayload {
-    name: string;
+  name: string;
 }
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-    const token = localStorage.getItem("landify_token"); 
-    const headers: Record<string, string> = {
-        Accept: "application/json", 
-        ...(init?.headers as Record<string, string>),
-    }; 
-
-    if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-    }
-
-    if (init?.body && !headers["Content-Type"]) {
-        headers["Content-Type"] = "application/json";
-    }
-
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-        ...init,
-        headers,
-    });
-
-  const contentType = response.headers.get("content-type") ?? "";
-  const isJson = contentType.includes("application/json");
-  const text = isJson ? await response.text() : "";
-  const data = isJson && text ? JSON.parse(text) : undefined;
-
-    if (!response.ok) {
-    const message =
-      (data && (data.message || data.error)) ||
-      response.statusText ||
-      "Request failed";
-    throw new Error(message);
-  }
-
-     return data as T;
+function isSiteSummary(value: unknown): value is SiteSummary {
+  return isRecord(value)
+    && typeof value.id === "string"
+    && typeof value.userId === "string"
+    && typeof value.name === "string"
+    && (value.slug === null || typeof value.slug === "string")
+    && typeof value.isPublished === "boolean"
+    && typeof value.createdAt === "string"
+    && typeof value.updatedAt === "string";
 }
 
-export async function getSites(): Promise<SiteSummary[]> {
-  return apiFetch<SiteSummary[]>("/sites");
+function decodeSite(value: unknown): SiteSummary {
+  if (!isSiteSummary(value)) throw new Error("Expected a site.");
+  return value;
 }
 
-export async function createSite(payload: CreateSitePayload): Promise<Site> {
-  return apiFetch<Site>("/sites", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+function decodeSiteWithSections(value: unknown): SiteWithSections {
+  const site = decodeSite(value);
+  const sections = "sections" in site ? site.sections : undefined;
+  return { ...site, sections: sections == null ? [] : decodeArray(sections, decodeSection) };
 }
 
-export async function getSiteById(id: string): Promise<SiteWithSections> {
-  const raw = await apiFetch<SiteSummary & { sections?: SectionDto[] | null }>(`/sites/${id}`);
-  return {
-    ...raw,
-    sections: (raw.sections ?? []).map(mapSectionDto),
-  };
+export function getSites(signal?: AbortSignal): Promise<SiteSummary[]> {
+  return apiJson("/sites", (value) => decodeArray(value, decodeSite), { signal });
 }
 
-export async function getPublicSiteBySlug(slug: string): Promise<SiteWithSections> {
-  const raw = await apiFetch<SiteSummary & { sections: SectionDto[] }>(`/public/sites/${slug}`);
-  return {
-    ...raw,
-    sections: (raw.sections ?? []).map(mapSectionDto).sort((a, b) => a.sortOrder - b.sortOrder),
-  };
+export function createSite(payload: CreateSitePayload, signal?: AbortSignal): Promise<SiteSummary> {
+  return apiJson("/sites", decodeSite, { method: "POST", json: payload, signal });
 }
 
-export async function publishSite(id: string): Promise<SiteWithSections> {
-  const raw = await apiFetch<SiteSummary & { sections?: SectionDto[] | null }>(`/sites/${id}/publish`, {
-    method: "POST",
-  });
-  return {
-    ...raw,
-    sections: (raw.sections ?? []).map(mapSectionDto),
-  };
+export function getSiteById(id: string, signal?: AbortSignal): Promise<SiteWithSections> {
+  return apiJson(`/sites/${encodeURIComponent(id)}`, decodeSiteWithSections, { signal });
 }
 
-export async function deleteSite(id: string): Promise<void> {
-  await apiFetch<void>(`/sites/${id}`, {
-    method: "DELETE",
-  });
+export async function getPublicSiteBySlug(slug: string, signal?: AbortSignal): Promise<SiteWithSections> {
+  const site = await apiJson(`/public/sites/${encodeURIComponent(slug)}`, decodeSiteWithSections, { auth: false, signal });
+  return { ...site, sections: site.sections.sort((a, b) => a.sortOrder - b.sortOrder) };
+}
+
+export function publishSite(id: string, signal?: AbortSignal): Promise<SiteWithSections> {
+  return apiJson(`/sites/${encodeURIComponent(id)}/publish`, decodeSiteWithSections, { method: "POST", signal });
+}
+
+export function deleteSite(id: string, signal?: AbortSignal): Promise<void> {
+  return apiVoid(`/sites/${encodeURIComponent(id)}`, { method: "DELETE", signal });
 }

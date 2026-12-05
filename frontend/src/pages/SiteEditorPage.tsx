@@ -24,6 +24,8 @@ import { getSiteById, publishSite, type SiteWithSections } from "../services/sit
 import { createSection, deleteSection, reorderSections, updateSection, type Section } from "../services/sectionService";
 import { useTranslation } from "../i18n/useTranslation";
 import type { TranslationKey } from "../i18n";
+import { clearAuthToken } from "../api/authToken";
+import { hasHttpStatus } from "../api/client";
 
 const pendingLabel = {
   create: "editor.creatingSection",
@@ -85,29 +87,30 @@ function SiteEditor({ siteId }: { siteId: string | undefined }) {
   const nameOf = (section: Pick<Section, "type">) => t(sectionLabel(section.type));
 
   const handleUnauthorized = useCallback((reason: unknown) => {
-    if (!(reason instanceof Error) || !/unauthorized|401/i.test(reason.message)) return;
-    localStorage.removeItem("landify_token");
+    if (!hasHttpStatus(reason, 401)) return;
+    clearAuthToken();
     navigate("/login");
   }, [navigate]);
 
   useEffect(() => {
-    let active = true;
     if (!siteId) return;
-    getSiteById(siteId)
+    const controller = new AbortController();
+    const { signal } = controller;
+    getSiteById(siteId, signal)
       .then((result) => {
-        if (!active) return;
+        if (signal.aborted) return;
         const ordered = [...result.sections].sort((a, b) => a.sortOrder - b.sortOrder);
         setSite(result);
         setSections(ordered);
         setSelectedId(ordered[0]?.id ?? null);
       })
       .catch((reason: unknown) => {
-        if (!active) return;
+        if (signal.aborted) return;
         setError("editor.loadError");
         handleUnauthorized(reason);
       })
-      .finally(() => { if (active) setIsLoading(false); });
-    return () => { active = false; };
+      .finally(() => { if (!signal.aborted) setIsLoading(false); });
+    return () => controller.abort();
   }, [siteId, handleUnauthorized]);
 
   useEffect(() => {

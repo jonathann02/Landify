@@ -19,16 +19,17 @@ function PublishedSite({ slug }: { slug: string | undefined }) {
   usePageTitle(site?.name || t(error ? "public.error" : "public.loading"));
 
   useEffect(() => {
-    let active = true;
     if (!slug) return;
-    getPublicSiteBySlug(slug)
-      .then((result) => { if (active) setSite(result); })
-      .catch(() => { if (active) setError(true); })
-      .finally(() => { if (active) setIsLoading(false); });
-    return () => { active = false; };
+    const controller = new AbortController();
+    const { signal } = controller;
+    getPublicSiteBySlug(slug, signal)
+      .then((result) => { if (!signal.aborted) setSite(result); })
+      .catch(() => { if (!signal.aborted) setError(true); })
+      .finally(() => { if (!signal.aborted) setIsLoading(false); });
+    return () => controller.abort();
   }, [slug]);
 
-  const sections = [...(site?.sections ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+  const sections = site?.sections ?? [];
 
   return (
     <div className="min-h-screen px-4 py-10 text-white">

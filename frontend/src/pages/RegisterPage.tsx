@@ -3,14 +3,12 @@ import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { GlassCard } from "../components/ui/GlassCard";
-import { API_BASE_URL } from "../config/api";
+import { getAuthToken, setAuthToken } from "../api/authToken";
+import { hasHttpStatus } from "../api/client";
+import { register } from "../services/authService";
 import { useEffect } from "react";
 import { useTranslation } from "../i18n/useTranslation";
 import { usePageTitle } from "../components/ui/usePageTitle";
-
-type RegisterResponse =
-  | { token: string; user: { id: string; email: string } }
-  | { error?: string; message?: string };
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -32,7 +30,7 @@ export function RegisterPage() {
 
   
   useEffect(() => {
-    const token = localStorage.getItem("landify_token");
+    const token = getAuthToken();
     if (token) {
       navigate("/dashboard", { replace: true });
     }
@@ -60,27 +58,16 @@ export function RegisterPage() {
 
     setIsLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
-
-      const data: RegisterResponse = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setApiError(t(res.status === 400 ? "auth.registerError" : "auth.requestError"));
-        return;
-      }
-
-      if ("token" in data && typeof data.token === "string") {
-        localStorage.setItem("landify_token", data.token);
+      const token = await register({ email: email.trim(), password });
+      if (token) {
+        setAuthToken(token);
         navigate("/dashboard");
       } else {
         setApiError(t("auth.missingToken"));
         navigate("/login", { state: { email } });
       }
-    } catch {
-      setApiError(t("auth.requestError"));
+    } catch (error) {
+      setApiError(t(hasHttpStatus(error, 400) ? "auth.registerError" : "auth.requestError"));
     } finally {
       setIsLoading(false);
     }

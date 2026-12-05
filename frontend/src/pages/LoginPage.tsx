@@ -3,14 +3,12 @@ import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { GlassCard } from "../components/ui/GlassCard";
-import { API_BASE_URL } from "../config/api";
+import { getAuthToken, setAuthToken } from "../api/authToken";
+import { hasHttpStatus } from "../api/client";
+import { login } from "../services/authService";
 import { useEffect } from "react";
 import { useTranslation } from "../i18n/useTranslation";
 import { usePageTitle } from "../components/ui/usePageTitle";
-
-type LoginResponse =
-  | { token: string; user: { id: string; email: string } }
-  | { error?: string; message?: string };
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -29,7 +27,7 @@ export function LoginPage() {
 
  
   useEffect(() => {
-    const token = localStorage.getItem("landify_token");
+    const token = getAuthToken();
     if (token) {
       navigate("/dashboard", { replace: true });
     }
@@ -54,26 +52,15 @@ export function LoginPage() {
 
     setIsLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
-
-      const data: LoginResponse = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setApiError(t(res.status === 401 ? "auth.loginError" : "auth.requestError"));
-        return;
-      }
-
-      if ("token" in data && typeof data.token === "string") {
-        localStorage.setItem("landify_token", data.token);
+      const token = await login({ email: email.trim(), password });
+      if (token) {
+        setAuthToken(token);
         navigate("/dashboard");
       } else {
         setApiError(t("auth.missingToken"));
       }
-    } catch {
-      setApiError(t("auth.requestError"));
+    } catch (error) {
+      setApiError(t(hasHttpStatus(error, 401) ? "auth.loginError" : "auth.requestError"));
     } finally {
       setIsLoading(false);
     }

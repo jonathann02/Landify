@@ -1,159 +1,120 @@
-import { API_BASE_URL } from "../config/api";
-import {
-  SECTION_DEFINITIONS,
-} from "../sections/sectionTypes";
-import type { SectionContent, SectionType } from "../sections/sectionTypes";
+import { apiJson, apiVoid } from "../api/client";
+import { decodeArray, isRecord } from "../api/json";
+import { SECTION_DEFINITIONS, type SectionContent, type SectionType } from "../sections/sectionTypes";
 
-export interface SectionDto {
-    id: string; 
-    siteId: string;
-    type: string; 
-    sortOrder: number; 
-    contentJson: string; 
-    createdAt: string;
-    updatedAt: string; 
+interface SectionDto {
+  id: string;
+  siteId: string;
+  type: string;
+  sortOrder: number;
+  contentJson: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Section extends SectionDto {
-  type: SectionType | string;
   content: SectionContent | null;
 }
 
-export interface NewSectionPayload {
-  type: SectionType | string;
+interface SectionPayload {
+  type: string;
   sortOrder: number;
   content?: SectionContent;
   contentJson?: string;
 }
 
-export interface UpdateSectionPayload {
-  type: SectionType | string;
-  sortOrder: number;
-  content?: SectionContent;
-  contentJson?: string;
+function isSectionType(type: string): type is SectionType {
+  return Object.hasOwn(SECTION_DEFINITIONS, type);
 }
 
-type SortOrderMap = Record<string, number>;
+function isSectionDto(value: unknown): value is SectionDto {
+  return isRecord(value)
+    && typeof value.id === "string"
+    && typeof value.siteId === "string"
+    && typeof value.type === "string"
+    && typeof value.sortOrder === "number"
+    && typeof value.contentJson === "string"
+    && typeof value.createdAt === "string"
+    && typeof value.updatedAt === "string";
+}
 
-export const parseContent = (dto: SectionDto): SectionContent | null => {
+function text(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function parseContent({ contentJson, type }: SectionDto): SectionContent | null {
+  if (!isSectionType(type)) return null;
+
+  let value: unknown;
   try {
-    const parsed = dto.contentJson ? JSON.parse(dto.contentJson) : null;
-    const type = dto.type as SectionType;
-    if (!parsed) return null; 
-    return { type, content: parsed } as SectionContent;
+    value = JSON.parse(contentJson);
   } catch {
     return null;
   }
-};
+  if (!isRecord(value)) return null;
 
-export const mapSectionDto = (dto: SectionDto): Section => ({
-  ...dto,
-  type: dto.type as SectionType | string,
-  content: parseContent(dto),
-});
+  // Older sections can omit fields. Preserve their additional properties when editing.
+  const content = { ...value, heading: text(value.heading), subheading: text(value.subheading) };
+  switch (type) {
+    case "features": {
+      const items = Array.isArray(value.items) ? value.items.filter(isRecord).map((item) => ({
+        ...item,
+        title: text(item.title),
+        description: text(item.description),
+      })) : [];
+      return { type, content: { ...content, items } };
+    }
+    case "hero":
+    case "cta":
+      return { type, content: { ...content, ctaLabel: text(value.ctaLabel), ctaUrl: text(value.ctaUrl) } };
+  }
+}
 
-const serializeContent = (
-  payload: { content?: SectionContent; contentJson?: string; type?: SectionType | string },
-) => {
-  if (payload.contentJson) return payload.contentJson;
-  if (payload.content) return JSON.stringify(payload.content.content ?? payload.content);
+export function decodeSection(value: unknown): Section {
+  if (!isSectionDto(value)) throw new Error("Expected a section.");
+  return { ...value, content: parseContent(value) };
+}
 
-  const definition =
-    payload.type && SECTION_DEFINITIONS[payload.type as SectionType]
-      ? SECTION_DEFINITIONS[payload.type as SectionType]
-      : SECTION_DEFINITIONS.hero;
-
-  return JSON.stringify(definition.defaultContent);
-};
-
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = localStorage.getItem("landify_token");
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    ...(init?.headers as Record<string, string>),
+function sectionRequest(payload: SectionPayload) {
+  const { type, sortOrder, content } = payload;
+  const definition = SECTION_DEFINITIONS[isSectionType(type) ? type : "hero"];
+  return {
+    type,
+    sortOrder,
+    contentJson: payload.contentJson || JSON.stringify(content?.content ?? content ?? definition.defaultContent),
   };
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
-  if (init?.body && !headers["Content-Type"]) {
-    headers["Content-Type"] = "application/json";
-  }
-
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers,
-  });
-
-  const contentType = response.headers.get("content-type") ?? "";
-  const isJson = contentType.includes("application/json");
-  const text = isJson ? await response.text() : "";
-  const data = isJson && text ? JSON.parse(text) : undefined;
-
-  if (!response.ok) {
-    const message =
-      (data && (data.message || data.error)) ||
-      response.statusText ||
-      "Request failed";
-    throw new Error(message);
-  }
-
-  return data as T;
 }
 
-export async function getSections(siteId: string): Promise<Section[]> {
-  const dtos = await apiFetch<SectionDto[]>(`/sites/${siteId}/sections`);
-  return dtos.map(mapSectionDto);
+function sectionsPath(siteId: string): `/${string}` {
+  return `/sites/${encodeURIComponent(siteId)}/sections`;
 }
 
-export async function createSection(
-  siteId: string,
-  payload: NewSectionPayload,
-): Promise<Section> {
-  const contentJson = serializeContent(payload);
-  const dto = await apiFetch<SectionDto>(`/sites/${siteId}/sections`, {
-    method: "POST",
-    body: JSON.stringify({
-      type: payload.type,
-      sortOrder: payload.sortOrder,
-      contentJson: contentJson || JSON.stringify(SECTION_DEFINITIONS.hero.defaultContent),
-    }),
-  });
-  return mapSectionDto(dto);
+export function getSections(siteId: string, signal?: AbortSignal): Promise<Section[]> {
+  return apiJson(sectionsPath(siteId), (value) => decodeArray(value, decodeSection), { signal });
 }
 
-export async function updateSection(
+export function createSection(siteId: string, payload: SectionPayload, signal?: AbortSignal): Promise<Section> {
+  return apiJson(sectionsPath(siteId), decodeSection, { method: "POST", json: sectionRequest(payload), signal });
+}
+
+export function updateSection(
   siteId: string,
   sectionId: string,
-  payload: UpdateSectionPayload,
+  payload: SectionPayload,
+  signal?: AbortSignal,
 ): Promise<Section> {
-  const contentJson = serializeContent(payload);
-  const dto = await apiFetch<SectionDto>(`/sites/${siteId}/sections/${sectionId}`, {
+  return apiJson(`${sectionsPath(siteId)}/${encodeURIComponent(sectionId)}`, decodeSection, {
     method: "PUT",
-    body: JSON.stringify({
-      type: payload.type,
-      sortOrder: payload.sortOrder,
-      contentJson: contentJson || "",
-    }),
-  });
-  return mapSectionDto(dto);
-}
-
-export async function deleteSection(siteId: string, sectionId: string): Promise<void> {
-  await apiFetch<void>(`/sites/${siteId}/sections/${sectionId}`, {
-    method: "DELETE",
+    json: sectionRequest(payload),
+    signal,
   });
 }
 
-export async function reorderSections(siteId: string, orderedIds: string[]): Promise<void> {
-  const sortOrders: SortOrderMap = orderedIds.reduce<SortOrderMap>((acc, id, index) => {
-    acc[id] = index;
-    return acc;
-  }, {});
+export function deleteSection(siteId: string, sectionId: string, signal?: AbortSignal): Promise<void> {
+  return apiVoid(`${sectionsPath(siteId)}/${encodeURIComponent(sectionId)}`, { method: "DELETE", signal });
+}
 
-  await apiFetch<void>(`/sites/${siteId}/sections/reorder`, {
-    method: "PUT",
-    body: JSON.stringify({ sortOrders }),
-  });
+export function reorderSections(siteId: string, orderedIds: string[], signal?: AbortSignal): Promise<void> {
+  const sortOrders = Object.fromEntries(orderedIds.map((id, index) => [id, index]));
+  return apiVoid(`${sectionsPath(siteId)}/reorder`, { method: "PUT", json: { sortOrders }, signal });
 }
