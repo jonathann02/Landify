@@ -1,6 +1,7 @@
 import { useDraggable } from "@dnd-kit/core";
 import { Plus } from "lucide-react";
 import { useTranslation } from "../i18n/useTranslation";
+import type { EditorDragData } from "../editor/editorDragData";
 import { sectionLabel, SECTION_TYPES, type SectionType } from "../sections/sectionTypes";
 
 export function SectionPalette({ busy, onAdd }: { busy: boolean; onAdd: (type: SectionType) => void }) {
@@ -21,7 +22,7 @@ function PaletteItem({ type, busy, onAdd }: {
   const { t } = useTranslation();
   const { setNodeRef, listeners, transform, isDragging } = useDraggable({
     id: `palette-${type}`,
-    data: { from: "palette", sectionType: type },
+    data: { from: "palette", sectionType: type } satisfies EditorDragData,
     disabled: busy,
   });
 
@@ -29,7 +30,7 @@ function PaletteItem({ type, busy, onAdd }: {
     <button
       type="button"
       ref={setNodeRef}
-      onPointerDown={(event) => listeners?.onPointerDown?.(event)}
+      onPointerDown={(event) => { listeners?.onPointerDown?.(event); }}
       onClick={() => { if (!busy) onAdd(type); }}
       aria-disabled={busy}
       style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined }}

@@ -38,9 +38,11 @@ export function useEditorMutations(
     add(sectionType: SectionType) {
       void run({ kind: "create", sectionType, sortOrder: (sections.at(-1)?.sortOrder ?? -1) + 1 });
     },
-    save(id: string, content: SectionContent) {
+    save(id: string, draft: SectionContent) {
       const section = sections.find((entry) => entry.id === id);
-      if (section) void run({ kind: "save", section, content });
+      if (section?.type === draft.type) {
+        void run({ kind: "save", id, sortOrder: section.sortOrder, previousContent: section.content, draft });
+      }
     },
     remove(id: string) {
       if (sections.some((section) => section.id === id)) void run({ kind: "delete", id });

@@ -2,12 +2,11 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "../i18n/useTranslation";
 import { getSectionLink } from "../sections/sectionLink";
 import {
-  SECTION_DEFINITIONS,
+  DEFAULT_SECTIONS,
   sectionLabel,
+  type Section,
   type SectionContent,
-  type FeaturesContent,
 } from "../sections/sectionTypes";
-import type { Section } from "../services/sectionService";
 
 interface SectionInspectorProps {
   section: Section | null;
@@ -30,13 +29,13 @@ export function SectionInspector({ section, onChange, onSave, onDelete, busy, is
     return <p className="text-white/80">{t(section ? "section.unsupported" : "inspector.selectSection")}</p>;
   }
 
-  const linkContent = draft.type !== "features" ? draft.content : null;
-  const address = linkContent?.ctaUrl?.trim();
+  const linkDraft = draft.type === "features" ? null : draft;
+  const address = linkDraft?.content.ctaUrl.trim();
   const hasAddress = Boolean(address && address !== "#");
   const invalidUrl = hasAddress && !getSectionLink(address);
-  const invalidLabel = hasAddress && !linkContent?.ctaLabel?.trim();
+  const invalidLabel = hasAddress && !linkDraft?.content.ctaLabel.trim();
 
-  function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !section || !draft) return;
     setSubmitted(true);
@@ -47,61 +46,64 @@ export function SectionInspector({ section, onChange, onSave, onDelete, busy, is
     onSave(section.id, draft);
   }
 
-  function update(patch: Partial<SectionContent["content"]>) {
-    if (!draft || !section) return;
-    switch (draft.type) {
-      case "features":
-        onChange(section.id, { type: draft.type, content: { ...draft.content, ...patch } });
-        break;
-      case "hero":
-      case "cta":
-        onChange(section.id, { type: draft.type, content: { ...draft.content, ...patch } });
-        break;
+  function changeText(field: "heading" | "subheading", value: string) {
+    if (!section || !draft) return;
+    if (draft.type === "features") {
+      onChange(section.id, { ...draft, content: { ...draft.content, [field]: value } });
+    } else {
+      onChange(section.id, { ...draft, content: { ...draft.content, [field]: value } });
     }
   }
-  const featureItems = draft.type === "features" ? draft.content.items : [];
+
+  function changeLink(field: "ctaLabel" | "ctaUrl", value: string) {
+    if (!section || !linkDraft) return;
+    onChange(section.id, { ...linkDraft, content: { ...linkDraft.content, [field]: value } });
+  }
+
+  function changeFeature(index: number, field: "title" | "description", value: string) {
+    if (!section || draft?.type !== "features") return;
+    const items = draft.content.items.map((item, itemIndex) => itemIndex === index
+      ? { ...item, [field]: value }
+      : item);
+    onChange(section.id, { ...draft, content: { ...draft.content, items } });
+  }
 
   return (
     <form ref={form} onSubmit={handleSubmit} className="space-y-4">
       <p className="font-semibold">{t(sectionLabel(draft.type))}</p>
       <p className="text-sm text-white/80">{t("editor.inspectorSubtitle")}</p>
-      <Field label={t("inspector.heading")} value={draft.content.heading} onChange={(heading) => update({ heading })} />
-      <Field multiline label={t("inspector.subheading")} value={draft.content.subheading} onChange={(subheading) => update({ subheading })} />
+      <Field label={t("inspector.heading")} value={draft.content.heading} onChange={(value) => changeText("heading", value)} />
+      <Field multiline label={t("inspector.subheading")} value={draft.content.subheading} onChange={(value) => changeText("subheading", value)} />
 
-      {linkContent && (
+      {linkDraft && (
         <fieldset className="space-y-3">
           <legend className="sr-only">{t("inspector.ctaTitle")}</legend>
           <p id={ctaHintId} className="text-sm text-white/80">{t("inspector.ctaHint")}</p>
           <Field
             label={t("inspector.ctaLabel")}
-            value={linkContent.ctaLabel}
+            value={linkDraft.content.ctaLabel}
             describedBy={ctaHintId}
             error={submitted && invalidLabel ? t("inspector.ctaLabelError") : undefined}
-            onChange={(ctaLabel) => update({ ctaLabel })}
+            onChange={(value) => changeLink("ctaLabel", value)}
           />
           <Field
             label={t("inspector.ctaUrl")}
-            value={linkContent.ctaUrl}
+            value={linkDraft.content.ctaUrl}
             describedBy={ctaHintId}
             error={submitted && invalidUrl ? t("inspector.ctaUrlError") : undefined}
-            onChange={(ctaUrl) => update({ ctaUrl })}
+            onChange={(value) => changeLink("ctaUrl", value)}
           />
         </fieldset>
       )}
-      {featureItems.length > 0 && (
+      {draft.type === "features" && draft.content.items.length > 0 && (
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold">{t("inspector.featureItems")}</legend>
-          {featureItems.slice(0, 3).map((item, index) => {
-            const updateItem = (patch: Partial<FeaturesContent["items"][number]>) => {
-              update({ items: featureItems.map((entry, itemIndex) => itemIndex === index ? { ...entry, ...patch } : entry) });
-            };
-            return (
+          {draft.content.items.slice(0, 3).map((item, index) => (
               <div key={index} className="space-y-3 rounded-xl border border-white/30 p-3">
-                <Field label={`${t("inspector.title")} ${index + 1}`} value={item.title} onChange={(title) => updateItem({ title })} />
-                <Field multiline label={`${t("inspector.description")} ${index + 1}`} value={item.description} onChange={(description) => updateItem({ description })} />
+                <Field label={`${t("inspector.title")} ${index + 1}`} value={item.title} onChange={(value) => changeFeature(index, "title", value)} />
+                <Field multiline label={`${t("inspector.description")} ${index + 1}`} value={item.description} onChange={(value) => changeFeature(index, "description", value)} />
               </div>
-            );
-          })}
+          ))}
         </fieldset>
       )}
 
@@ -123,33 +125,25 @@ export function SectionInspector({ section, onChange, onSave, onDelete, busy, is
 }
 
 function getEditableContent(section: Section): SectionContent | null {
-  if (section.content) return section.content;
-  const { type } = section;
-  switch (type) {
-    case "hero":
-      return { type, content: SECTION_DEFINITIONS.hero.defaultContent };
-    case "features":
-      return { type, content: SECTION_DEFINITIONS.features.defaultContent };
-    case "cta":
-      return { type, content: SECTION_DEFINITIONS.cta.defaultContent };
-    default:
-      return null;
-  }
+  if (section.type === "unsupported") return null;
+  if (!section.content) return DEFAULT_SECTIONS[section.type];
+  if (section.type === "features") return { type: section.type, content: section.content };
+  return { type: section.type, content: section.content };
 }
 
 function Field({ label, value, onChange, multiline, error, describedBy }: {
   label: string;
-  value: string | undefined;
+  value: string;
   onChange: (value: string) => void;
   multiline?: boolean;
-  error?: string;
+  error?: string | undefined;
   describedBy?: string;
 }) {
   const id = useId();
   const errorId = `${id}-error`;
   const props = {
     id,
-    value: value ?? "",
+    value,
     className: "mt-1 w-full rounded-xl border bg-white/5 px-3 py-2 text-sm text-white",
     "aria-invalid": error ? true : undefined,
     "aria-describedby": [describedBy, error ? errorId : undefined].filter(Boolean).join(" ") || undefined,

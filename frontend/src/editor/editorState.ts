@@ -1,5 +1,4 @@
-import type { SectionContent } from "../sections/sectionTypes";
-import type { Section } from "../services/sectionService";
+import type { Section, SectionContent } from "../sections/sectionTypes";
 import type { SiteSummary, SiteWithSections } from "../services/siteService";
 import type { EditorMutation, EditorMutationResult } from "./editorMutations";
 
@@ -54,8 +53,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "edit":
       return {
         ...state,
-        sections: state.sections.map((section) => section.id === action.id
-          ? { ...section, content: action.content }
+        sections: state.sections.map((section) => section.id === action.id && section.type === action.content.type
+          ? { ...section, ...action.content }
           : section),
       };
     case "mutationStarted":
@@ -88,9 +87,9 @@ function completeMutation(state: EditorDocument, result: EditorMutationResult): 
       const sections = state.sections.map((section) => {
         if (section.id !== result.section.id) return section;
         // A later edit still belongs to the draft, even if the request has now completed.
-        return section.content === mutation.section.content
+        return section.content === mutation.previousContent
           ? result.section
-          : { ...result.section, content: section.content };
+          : { ...section, updatedAt: result.section.updatedAt };
       });
       return { ...state, sections, activity: { status: "succeeded", notice: { kind: "saved", sectionType: result.section.type } } };
     }

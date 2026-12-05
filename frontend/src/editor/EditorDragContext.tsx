@@ -13,19 +13,14 @@ import {
   type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import { useTranslation } from "../i18n/useTranslation";
-import { sectionLabel, SECTION_TYPES, type SectionType } from "../sections/sectionTypes";
-import type { Section } from "../services/sectionService";
+import { sectionLabel, type Section, type SectionType } from "../sections/sectionTypes";
+import { readEditorDragData } from "./editorDragData";
 
 interface EditorDragContextProps {
   children: ReactNode;
   sections: Section[];
   onAdd: (type: SectionType) => void;
   onMove: (id: string, toIndex: number) => void;
-}
-
-function paletteType(active: Active): SectionType | undefined {
-  const type: unknown = active.data.current?.sectionType;
-  return SECTION_TYPES.find((entry) => entry === type);
 }
 
 export function EditorDragContext({ children, sections, onAdd, onMove }: EditorDragContextProps) {
@@ -48,7 +43,9 @@ export function EditorDragContext({ children, sections, onAdd, onMove }: EditorD
   };
   const detectDrop: CollisionDetection = (args) => {
     if (keyboardTarget !== null) return [{ id: keyboardTarget }];
-    return args.active.data.current?.from === "palette" ? pointerWithin(args) : closestCenter(args);
+    return readEditorDragData(args.active.data.current)?.from === "palette"
+      ? pointerWithin(args)
+      : closestCenter(args);
   };
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -56,17 +53,19 @@ export function EditorDragContext({ children, sections, onAdd, onMove }: EditorD
   );
 
   function dragName(active: Active) {
-    const type = paletteType(active) ?? sections.find((section) => section.id === active.id)?.type;
+    const data = readEditorDragData(active.data.current);
+    const type = data?.from === "palette" ? data.sectionType
+      : sections.find((section) => section.id === active.id)?.type;
     return t(sectionLabel(type ?? ""));
   }
 
   function handleDrop({ active, over }: DragEndEvent) {
     setKeyboardTarget(null);
     if (!over) return;
-    if (active.data.current?.from === "palette") {
-      const type = paletteType(active);
-      if (type) onAdd(type);
-    } else if (active.id !== over.id) {
+    const data = readEditorDragData(active.data.current);
+    if (data?.from === "palette") {
+      onAdd(data.sectionType);
+    } else if (data?.from === "canvas" && active.id !== over.id) {
       const toIndex = sections.findIndex((section) => section.id === over.id);
       if (toIndex >= 0) onMove(String(active.id), toIndex);
     }
@@ -88,6 +87,7 @@ export function EditorDragContext({ children, sections, onAdd, onMove }: EditorD
           onDragOver({ active, over }) {
             const index = over?.id === "canvas" ? sections.length : sections.findIndex((section) => section.id === over?.id);
             if (index >= 0) return t("editor.dragOver", { name: dragName(active), position: index + 1 });
+            return undefined;
           },
           onDragEnd: () => t("editor.dragEnd"),
           onDragCancel: () => t("editor.dragCancel"),

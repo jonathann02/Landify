@@ -1,9 +1,9 @@
 import { API_BASE_URL } from "../config/api";
 import { getAuthToken } from "./authToken";
-import { isRecord } from "./json";
+import { isRecord, type JsonValue } from "./json";
 
 type RequestOptions = Omit<RequestInit, "body"> & { auth?: boolean } & (
-  | { json: unknown; body?: never }
+  | { json: JsonValue; body?: never }
   | { body?: BodyInit | null; json?: never }
 );
 
@@ -43,7 +43,7 @@ export function hasHttpStatus(error: unknown, status: number): error is ApiHttpE
 }
 
 function isJson(response: Response): boolean {
-  const mediaType = response.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+  const mediaType = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
   return mediaType === "application/json" || mediaType?.endsWith("+json") === true;
 }
 
@@ -76,7 +76,7 @@ async function request(path: `/${string}`, options: RequestOptions): Promise<Res
   const response = await receive(() => fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers,
-    body: requestBody,
+    body: requestBody ?? null,
   }), init.signal);
   if (response.ok) return response;
 

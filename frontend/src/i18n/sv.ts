@@ -1,3 +1,5 @@
+import type { en } from "./en";
+
 export const sv = {
   "editor.editButton": "Redigera",
   "editor.selected": "Vald",
@@ -194,13 +196,9 @@ export const sv = {
   "inspector.featureItems": "Feature-poster",
   "inspector.title": "Titel",
   "inspector.description": "Beskrivning",
-  "inspector.author": "Författare",
-  "inspector.role": "Roll",
   "inspector.avatarUrl": "Avatar-URL",
   "inspector.name": "Namn",
-  "inspector.period": "Period",
   "inspector.featuresList": "Funktioner (kommaseparerade)",
-  "inspector.quote": "Citat",
   "editor.inspectorSubtitle": "Redigera innehållet för denna sektion.",
    "editor.saveChanges": "Spara ändringar",
   "editor.saving": "Sparar...",
@@ -210,7 +208,6 @@ export const sv = {
 
   "editor.invalidSite": "Ogiltigt sid-ID.",
   "editor.loading": "Laddar editor...",
-  "editor.error": "Kunde inte ladda sidan",
   "editor.subtitle": "Dra sektioner från paletten till canvasen.",
   "editor.viewLive": "Visa publicerad sida",
   "editor.publish": "Publicera",
@@ -224,4 +221,4 @@ export const sv = {
 
 
 
-} as const;
+} satisfies Record<keyof typeof en, string>;

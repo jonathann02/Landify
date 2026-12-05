@@ -3,9 +3,9 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import { useTranslation } from "../i18n/useTranslation";
-import { sectionLabel } from "../sections/sectionTypes";
-import type { Section } from "../services/sectionService";
+import { sectionLabel, type Section } from "../sections/sectionTypes";
 import { SectionRenderer } from "./SectionRenderer";
+import { readEditorDragData, type EditorDragData } from "../editor/editorDragData";
 
 interface SectionCanvasProps {
   sections: Section[];
@@ -19,7 +19,7 @@ export function SectionCanvas({ sections, selectedId, busy, onSelect, onMove }: 
   const { active } = useDndContext();
   const { setNodeRef, isOver } = useDroppable({
     id: "canvas",
-    disabled: active?.data.current?.from === "canvas",
+    disabled: readEditorDragData(active?.data.current)?.from === "canvas",
   });
   const { t } = useTranslation();
 
@@ -61,7 +61,7 @@ function SectionCard({ section, index, count, selected, busy, onSelect, onMove }
   onMove: SectionCanvasProps["onMove"];
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id: section.id, data: { from: "canvas" }, disabled: { draggable: busy || count < 2, droppable: busy } });
+    useSortable({ id: section.id, data: { from: "canvas" } satisfies EditorDragData, disabled: { draggable: busy || count < 2, droppable: busy } });
 
   const { t } = useTranslation();
   const name = t(sectionLabel(section.type));

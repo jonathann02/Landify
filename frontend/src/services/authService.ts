@@ -7,7 +7,9 @@ interface Credentials {
 }
 
 function readToken(value: unknown): string | null {
-  return isRecord(value) && typeof value.token === "string" ? value.token : null;
+  return isRecord(value) && typeof value.token === "string" && value.token.trim().length > 0
+    ? value.token
+    : null;
 }
 
 export function login(credentials: Credentials, signal?: AbortSignal): Promise<string | null> {
@@ -18,6 +20,11 @@ export function register(credentials: Credentials, signal?: AbortSignal): Promis
   return authenticate("register", credentials, signal);
 }
 
-function authenticate(action: "login" | "register", credentials: Credentials, signal?: AbortSignal): Promise<string | null> {
-  return apiJson(`/auth/${action}`, readToken, { method: "POST", json: credentials, auth: false, signal });
+function authenticate(action: "login" | "register", { email, password }: Credentials, signal?: AbortSignal): Promise<string | null> {
+  return apiJson(`/auth/${action}`, readToken, {
+    method: "POST",
+    json: { email, password },
+    auth: false,
+    signal: signal ?? null,
+  });
 }

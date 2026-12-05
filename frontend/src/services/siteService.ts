@@ -1,6 +1,7 @@
 import { apiJson, apiVoid } from "../api/client";
-import { decodeArray, isRecord } from "../api/json";
-import { decodeSection, type Section } from "./sectionService";
+import { decodeArray, isDateTimeString, isRecord } from "../api/json";
+import type { Section } from "../sections/sectionTypes";
+import { decodeSection } from "./sectionDto";
 
 export interface SiteSummary {
   id: string;
@@ -8,6 +9,7 @@ export interface SiteSummary {
   name: string;
   slug: string | null;
   isPublished: boolean;
+  theme: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -22,13 +24,14 @@ export interface CreateSitePayload {
 
 function isSiteSummary(value: unknown): value is SiteSummary {
   return isRecord(value)
-    && typeof value.id === "string"
-    && typeof value.userId === "string"
+    && typeof value.id === "string" && value.id.length > 0
+    && typeof value.userId === "string" && value.userId.length > 0
     && typeof value.name === "string"
     && (value.slug === null || typeof value.slug === "string")
     && typeof value.isPublished === "boolean"
-    && typeof value.createdAt === "string"
-    && typeof value.updatedAt === "string";
+    && typeof value.theme === "string"
+    && isDateTimeString(value.createdAt)
+    && isDateTimeString(value.updatedAt);
 }
 
 function decodeSite(value: unknown): SiteSummary {
@@ -43,26 +46,26 @@ function decodeSiteWithSections(value: unknown): SiteWithSections {
 }
 
 export function getSites(signal?: AbortSignal): Promise<SiteSummary[]> {
-  return apiJson("/sites", (value) => decodeArray(value, decodeSite), { signal });
+  return apiJson("/sites", (value) => decodeArray(value, decodeSite), { signal: signal ?? null });
 }
 
 export function createSite(payload: CreateSitePayload, signal?: AbortSignal): Promise<SiteSummary> {
-  return apiJson("/sites", decodeSite, { method: "POST", json: payload, signal });
+  return apiJson("/sites", decodeSite, { method: "POST", json: { name: payload.name }, signal: signal ?? null });
 }
 
 export function getSiteById(id: string, signal?: AbortSignal): Promise<SiteWithSections> {
-  return apiJson(`/sites/${encodeURIComponent(id)}`, decodeSiteWithSections, { signal });
+  return apiJson(`/sites/${encodeURIComponent(id)}`, decodeSiteWithSections, { signal: signal ?? null });
 }
 
 export async function getPublicSiteBySlug(slug: string, signal?: AbortSignal): Promise<SiteWithSections> {
-  const site = await apiJson(`/public/sites/${encodeURIComponent(slug)}`, decodeSiteWithSections, { auth: false, signal });
+  const site = await apiJson(`/public/sites/${encodeURIComponent(slug)}`, decodeSiteWithSections, { auth: false, signal: signal ?? null });
   return { ...site, sections: site.sections.sort((a, b) => a.sortOrder - b.sortOrder) };
 }
 
 export function publishSite(id: string, signal?: AbortSignal): Promise<SiteWithSections> {
-  return apiJson(`/sites/${encodeURIComponent(id)}/publish`, decodeSiteWithSections, { method: "POST", signal });
+  return apiJson(`/sites/${encodeURIComponent(id)}/publish`, decodeSiteWithSections, { method: "POST", signal: signal ?? null });
 }
 
 export function deleteSite(id: string, signal?: AbortSignal): Promise<void> {
-  return apiVoid(`/sites/${encodeURIComponent(id)}`, { method: "DELETE", signal });
+  return apiVoid(`/sites/${encodeURIComponent(id)}`, { method: "DELETE", signal: signal ?? null });
 }

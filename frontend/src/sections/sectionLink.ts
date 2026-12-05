@@ -9,4 +9,5 @@ export function getSectionLink(value: string | undefined): string | undefined {
   } catch {
     // Older sections can contain incomplete link addresses.
   }
+  return undefined;
 }

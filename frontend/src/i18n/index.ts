@@ -1,14 +1,12 @@
 import { en } from "./en";
 import { sv } from "./sv";
 
-export type Language = "en" | "sv";
-
-export const translations = { en, sv };
-
 export type TranslationKey = keyof typeof en;
 
+const translations = { en, sv };
+export type Language = keyof typeof translations;
+
 export function translate(lang: Language, key: TranslationKey): string {
-  const dict = translations[lang] ?? en;
-  return (dict as Record<TranslationKey, string>)[key] ?? (en as Record<TranslationKey, string>)[key] ?? key;
+  return translations[lang][key];
 }
 
