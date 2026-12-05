@@ -1,14 +1,15 @@
 using Landify.Api.Extensions;
 using Landify.Application.Sites;
-using Landify.Domain.Sites;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 
 namespace Landify.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
+[RequestSizeLimit(16 * 1024)]
 public class SitesController : ControllerBase
 {
     private readonly SiteService _siteService;
@@ -97,6 +98,6 @@ public class SitesController : ControllerBase
     }
 }
 
-public record CreateSiteRequest(string Name, string? Theme);
+public record CreateSiteRequest([Required, StringLength(200)] string Name, [StringLength(100)] string? Theme);
 
-public record UpdateSiteRequest(string Name, string? Theme);
+public record UpdateSiteRequest([Required, StringLength(200)] string Name, [StringLength(100)] string? Theme);

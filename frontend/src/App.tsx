@@ -11,6 +11,7 @@ import { SiteEditorPage } from "./pages/SiteEditorPage";
 import { PublicSitePage } from "./pages/PublicSitePage";
 import { useTranslation } from "./i18n/useTranslation";
 import { usePageTitle } from "./components/ui/usePageTitle";
+import { PageErrorBoundary } from "./components/ui/PageErrorBoundary";
 
 function App() {
   const { pathname } = useLocation();
@@ -27,17 +28,19 @@ function App() {
   return (
     <>
       <a className="skip-link" href="#main-content">{t("nav.skip")}</a>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/s/:slug" element={<PublicSitePage />} />
-        <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/sites/:siteId/editor" element={<SiteEditorPage />} />
-        </Route>
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <PageErrorBoundary key={pathname} message={t("common.unexpectedError")} reloadLabel={t("common.reload")}>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/s/:slug" element={<PublicSitePage />} />
+          <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/sites/:siteId/editor" element={<SiteEditorPage />} />
+          </Route>
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </PageErrorBoundary>
     </>
   );
 }

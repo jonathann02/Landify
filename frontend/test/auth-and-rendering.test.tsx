@@ -65,7 +65,8 @@ describe("authentication forms", () => {
     await user.type(password, "Local9!password");
     await user.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByRole("heading", { name: "Signed in" })).toBeTruthy();
-    expect(localStorage.getItem("landify_token")).toBe("local-session");
+    expect(sessionStorage.getItem("landify_token")).toBe("local-session");
+    expect(localStorage.getItem("landify_token")).toBeNull();
   });
 });
 
@@ -87,6 +88,17 @@ describe("public section semantics", () => {
     expect(screen.getByRole("link", { name: "Contact support" }).getAttribute("href")).toBe("/contact");
     rerender(<LanguageProvider><SectionRenderer section={section} preview /></LanguageProvider>);
     expect(screen.getByText("Contact support")).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("renders markup as text and omits disallowed legacy links", () => {
+    const heading = "<strong>Plain text</strong>";
+    const section = decodeSection({
+      ...sectionDto(), type: "cta", contentJson: JSON.stringify({ heading, ctaLabel: "Unsafe link", ctaUrl: "javascript:void(0)" }),
+    });
+    const { container } = render(<LanguageProvider><SectionRenderer section={section} /></LanguageProvider>);
+    expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
+    expect(container.querySelector("strong")).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
   });
 });

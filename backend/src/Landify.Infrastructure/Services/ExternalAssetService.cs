@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using Landify.Domain.Assets;
 using Landify.Domain.Interfaces;
@@ -23,7 +22,7 @@ public class ExternalAssetService : IExternalAssetService
             using var response = await _httpClient.GetAsync(requestUrl, cancellationToken);
             response.EnsureSuccessStatusCode();
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
             var items = new List<AssetItem>();
             foreach (var element in doc.RootElement.EnumerateArray())
             {
@@ -34,7 +33,11 @@ public class ExternalAssetService : IExternalAssetService
 
             return items;
         }
-        catch
+        catch (HttpRequestException)
+        {
+            return Array.Empty<AssetItem>();
+        }
+        catch (JsonException)
         {
             return Array.Empty<AssetItem>();
         }

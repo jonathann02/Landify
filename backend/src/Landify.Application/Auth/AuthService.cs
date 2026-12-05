@@ -18,8 +18,8 @@ public class AuthService
     public Task<AuthResult> LoginAsync(string email, string password, CancellationToken cancellationToken) =>
         _identityService.LoginAsync(email, password, cancellationToken);
 
-    public Task LogoutAsync(CancellationToken cancellationToken) =>
-        _identityService.LogoutAsync(cancellationToken);
+    public Task<bool> LogoutAsync(Guid userId, CancellationToken cancellationToken) =>
+        _identityService.LogoutAsync(userId, cancellationToken);
 
     public Task<UserInfo?> GetUserAsync(Guid userId, CancellationToken cancellationToken) =>
         _identityService.GetUserAsync(userId, cancellationToken);

@@ -1,7 +1,9 @@
 import { isDateTimeString, isRecord } from "../api/json";
-import type { Section, SectionMetadata } from "../sections/sectionTypes";
+import type { PublicSection, Section } from "../sections/sectionTypes";
 
-interface SectionDto extends SectionMetadata {
+interface SectionDto {
+  id: string;
+  sortOrder: number;
   type: string;
   contentJson: string;
 }
@@ -9,12 +11,9 @@ interface SectionDto extends SectionMetadata {
 function isSectionDto(value: unknown): value is SectionDto {
   return isRecord(value)
     && typeof value.id === "string" && value.id.length > 0
-    && typeof value.siteId === "string" && value.siteId.length > 0
     && typeof value.type === "string"
     && typeof value.sortOrder === "number" && Number.isInteger(value.sortOrder)
-    && typeof value.contentJson === "string"
-    && isDateTimeString(value.createdAt)
-    && isDateTimeString(value.updatedAt);
+    && typeof value.contentJson === "string";
 }
 
 function text(value: unknown): string {
@@ -31,9 +30,16 @@ function parseContent(contentJson: string): Record<string, unknown> | null {
 }
 
 export function decodeSection(value: unknown): Section {
+  if (!isRecord(value) || typeof value.siteId !== "string" || !value.siteId ||
+      !isDateTimeString(value.createdAt) || !isDateTimeString(value.updatedAt)) throw new Error("Expected a section.");
+  return { ...decodePublicSection(value), siteId: value.siteId, createdAt: value.createdAt, updatedAt: value.updatedAt };
+}
+
+export function decodePublicSection(value: unknown): PublicSection {
   if (!isSectionDto(value)) throw new Error("Expected a section.");
 
-  const { type, contentJson, ...metadata } = value;
+  const { type, contentJson, id, sortOrder } = value;
+  const metadata = { id, sortOrder };
   if (type !== "hero" && type !== "features" && type !== "cta") {
     return { ...metadata, type: "unsupported", sourceType: type, content: null };
   }

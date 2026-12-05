@@ -18,10 +18,8 @@ public class SiteRepository : ISiteRepository
         _db.Sites
             .AsNoTracking()
             .Where(x => x.UserId == userId)
-            .ToListAsync(cancellationToken)
-            .ContinueWith(t => t.Result
-                .OrderByDescending(x => x.CreatedAt)
-                .ToList(), cancellationToken);
+            .OrderByDescending(x => x.CreatedAt)
+            .ToListAsync(cancellationToken);
 
     public async Task<Site?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -31,7 +29,7 @@ public class SiteRepository : ISiteRepository
 
         if (site is not null)
         {
-            site.Sections = site.Sections.OrderBy(s => s.SortOrder).ToList();
+            site.Sections = site.Sections.OrderBy(s => s.SortOrder).ThenBy(s => s.Id).ToList();
         }
 
         return site;
@@ -45,7 +43,7 @@ public class SiteRepository : ISiteRepository
 
         if (site is not null)
         {
-            site.Sections = site.Sections.OrderBy(s => s.SortOrder).ToList();
+            site.Sections = site.Sections.OrderBy(s => s.SortOrder).ThenBy(s => s.Id).ToList();
         }
 
         return site;
@@ -54,12 +52,6 @@ public class SiteRepository : ISiteRepository
     public Task AddAsync(Site site, CancellationToken cancellationToken)
     {
         _db.Sites.Add(site);
-        return Task.CompletedTask;
-    }
-
-    public Task UpdateAsync(Site site, CancellationToken cancellationToken)
-    {
-        _db.Sites.Update(site);
         return Task.CompletedTask;
     }
 

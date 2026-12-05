@@ -165,7 +165,19 @@ Kommandot utan `-Suite` kör frontend med täckning, .NET och webbläsarsviten. 
 
 Frontendrapporten finns i `frontend/coverage/index.html` med summering i `coverage-summary.json`. Backendens TRX- och Cobertura-filer finns i `backend/TestResults/`. EF-migrationerna körs i testerna och undantas från backendens täckningsmått. Öppna Playwright-rapporten med `npx.cmd playwright show-report` från `frontend/`. Den separata GitHub-workflown **Verify Landify** sparar rapporterna och kör endast verifiering.
 
-Testerna täcker Chromium, SQL Server och appens lokala JWT-session. Testluckor kvarstår för externa bildtjänster, andra webbläsare och uppläsning i fristående skärmläsare. API-utloggning återkallar inte redan utfärdade JWT. Webbläsarens utloggning rensar den lokala sessionen och skyddar efterföljande navigering.
+Testerna täcker Chromium, SQL Server och appens JWT-session. Testluckor kvarstår för externa bildtjänster, andra webbläsare och uppläsning i fristående skärmläsare.
+
+### Säkerhet och drift
+
+- API:t använder en bearer-JWT som gäller i 30 minuter. Frontend använder flikens `sessionStorage` och rensar den tidigare nyckeln i `localStorage` vid uppstart. API:t verifierar ASP.NET Core Identitys aktuella säkerhetsstämpel. Utloggning återkallar kontots befintliga token i samtliga flikar och på andra enheter. Äldre token utan sessionsversion kräver ny inloggning. Nätverksfel vid utloggning visas i vyn så att användaren kan försöka igen.
+- Azure Static Web Apps och API:t använder separata webbplatser. Förfrågningarna skickar en explicit Authorization-header och utelämnar cookies, vilket undviker automatisk autentisering av främmande sidors förfrågningar. CORS tillåter uttryckligen de konfigurerade frontendursprungen. En XSS-sårbarhet skulle fortfarande kunna läsa token från JavaScript. CSP begränsar skript till frontendens eget ursprung. Ett framtida samursprung kan möjliggöra HttpOnly-cookies med CSRF-skydd. Azure App Service-länkning kräver Static Web Apps Standard. [Azure API-länkning](https://learn.microsoft.com/en-us/azure/static-web-apps/apis-app-service) [Webbläsares tredjepartscookies](https://developer.mozilla.org/en-US/docs/Web/Privacy/Guides/Third-party_cookies)
+- Nya lösenord kräver 15–128 tecken. Inloggning och registrering hastighetsbegränsas per anslutnings-IP och API-instans, och fem felaktiga försök låser kontot i fem minuter. Vid flera API-instanser kan en gemensam begränsning behövas vid ingången. Verifiera vilket klient-IP App Service ser innan policyn ändras i drift.
+- Sparande av en sektion kräver dess senaste `updatedAt`. Omordning kräver både den observerade och den nya ordningen för hela sektionlistan. SQL-skrivningarna skyddas med en samtidighetskontroll på webbplatsen. Inaktuella skrivningar svarar med `409`. Vid konflikt behåller editorn osparad text tills användaren väljer att ladda om.
+- Den publika endpointen returnerar webbplatsens namn och informationen som används för att rendera sektionerna. Frontend och API behöver släppas samordnat eftersom detta svar och skrivvillkoren för editorn har ändrats. Kontrollera även att `connect-src` i `frontend/public/staticwebapp.config.json` matchar API-adressen vid ett framtida domänbyte.
+- En äldre JWT-nyckel finns i Git-historiken för utvecklingskonfigurationen. Verifiera om den har återanvänts och rotera den i berörda miljöer. Aktuell konfiguration hämtar nycklar från miljön eller lokala .NET User Secrets.
+- Microsoft avslutade stödet för .NET 9 i november 2026. Projektet behåller den befintliga App Service-runtimekonfigurationen i denna ändring. En migrering till .NET 10 LTS kräver att App Service-stacken och distributionsbygget uppdateras och verifieras tillsammans. [Microsofts versionsöversikt](https://dotnet.microsoft.com/en-us/download/dotnet)
+
+Granska direkta och transitiva paket med `npm.cmd --prefix frontend audit` och `dotnet list backend/Landify.sln package --vulnerable --include-transitive`. Dessa kommandon kräver åtkomst till paketregistren.
 
 ### Kontrollera tillgänglighet
 

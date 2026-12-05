@@ -9,6 +9,7 @@ public class OwnershipTests(ApiFixture api)
 {
     [Theory]
     [InlineData("GET", "")]
+    [InlineData("GET", "/sections")]
     [InlineData("PUT", "")]
     [InlineData("DELETE", "")]
     [InlineData("POST", "/publish")]
@@ -27,8 +28,8 @@ public class OwnershipTests(ApiFixture api)
 
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (route == "/sections/reorder")
-            request.Content = JsonContent.Create(new { sortOrders = new Dictionary<Guid, int> { [section.Id] = 99 } });
-        else if (route.StartsWith("/sections") && method != "DELETE")
+            request.Content = JsonContent.Create(new { sortOrders = new Dictionary<Guid, int> { [section.Id] = 0 } });
+        else if (route.StartsWith("/sections") && method is "POST" or "PUT")
             request.Content = JsonContent.Create(ApiFixture.SectionInput(99));
         else if (method == "PUT")
             request.Content = JsonContent.Create(new { name = "Forbidden" });
@@ -36,7 +37,8 @@ public class OwnershipTests(ApiFixture api)
         using var blocked = await other.SendAsync(request);
         Assert.Equal(HttpStatusCode.NotFound, blocked.StatusCode);
         Assert.Empty(await other.GetFromJsonAsync<Site[]>("/api/sites") ?? []);
-        Assert.Empty(await other.GetFromJsonAsync<Section[]>($"/api/sites/{site.Id}/sections") ?? []);
+        using var blockedSections = await other.GetAsync($"/api/sites/{site.Id}/sections");
+        Assert.Equal(HttpStatusCode.NotFound, blockedSections.StatusCode);
         var unchanged = Assert.IsType<Site>(await owner.GetFromJsonAsync<Site>($"/api/sites/{site.Id}"));
         Assert.Equal("Private site", unchanged.Name);
         Assert.False(unchanged.IsPublished);

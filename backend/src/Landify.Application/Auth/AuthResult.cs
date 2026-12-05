@@ -1,3 +1,6 @@
 namespace Landify.Application.Auth;
 
-public record AuthResult(bool Succeeded, string? Token, IEnumerable<string> Errors);
+public record AuthResult(string? Token)
+{
+    public bool Succeeded => Token is not null;
+}

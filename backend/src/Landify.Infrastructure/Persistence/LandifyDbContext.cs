@@ -26,6 +26,7 @@ public class LandifyDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>, G
             b.Property(x => x.Name).HasMaxLength(200).IsRequired();
             b.Property(x => x.Slug).HasMaxLength(200).IsRequired(false);
             b.Property(x => x.Theme).HasMaxLength(100);
+            b.Property(x => x.UpdatedAt).IsConcurrencyToken();
             b.HasIndex(x => x.Slug).IsUnique();
 
             b.HasMany(x => x.Sections)

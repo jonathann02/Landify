@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { apiJson, ApiHttpError, ApiNetworkError, ApiResponseError, apiVoid } from "../src/api/client";
-import { mockHttp } from "./fixtures";
+import { deferred, mockHttp } from "./fixtures";
 
 describe("HTTP client", () => {
   it("adds the bearer token and JSON headers and decodes vendor JSON", async () => {
-    localStorage.setItem("landify_token", "local-test-token");
+    sessionStorage.setItem("landify_token", "local-test-token");
     const mock = mockHttp(async request => {
       expect(new URL(request.url).pathname).toBe("/api/example");
       expect(request.headers.get("Authorization")).toBe("Bearer local-test-token");
@@ -18,7 +18,7 @@ describe("HTTP client", () => {
   });
 
   it("keeps FormData boundaries and does not attach credentials to anonymous calls", async () => {
-    localStorage.setItem("landify_token", "local-test-token");
+    sessionStorage.setItem("landify_token", "local-test-token");
     const data = new FormData();
     data.set("name", "test");
     mockHttp(request => {
@@ -35,7 +35,7 @@ describe("HTTP client", () => {
       status: 400, title: "Validation failed", errors: { name: ["Required"] },
     }, { status: 422, headers: { "Content-Type": "application/problem+json" } }));
     await expect(apiVoid("/example")).rejects.toMatchObject({
-      name: "ApiHttpError", status: 422, message: "Validation failed", details: { errors: { name: ["Required"] } },
+      name: "ApiHttpError", status: 422, message: "HTTP 422", details: { errors: { name: ["Required"] } },
     });
   });
 
@@ -91,5 +91,29 @@ describe("HTTP client", () => {
     const pending = apiVoid("/example", { signal: controller.signal });
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("removes the rejected session while preserving a replacement session", async () => {
+    sessionStorage.setItem("landify_token", "first-session");
+    const response = deferred<Response>();
+    mockHttp(() => response.promise);
+    const pending = apiVoid("/example");
+    sessionStorage.setItem("landify_token", "replacement");
+    response.resolve(new Response(null, { status: 401 }));
+    await expect(pending).rejects.toMatchObject({ status: 401 });
+    expect(sessionStorage.getItem("landify_token")).toBe("replacement");
+
+    await expect(apiVoid("/example")).rejects.toMatchObject({ status: 401 });
+    expect(sessionStorage.getItem("landify_token")).toBeNull();
+  });
+
+  it("omits cookies and prevents redirects for authenticated requests", async () => {
+    sessionStorage.setItem("landify_token", "local-test-token");
+    mockHttp(request => {
+      expect(request.credentials).toBe("omit");
+      expect(request.redirect).toBe("error");
+      return new Response(null, { status: 204 });
+    });
+    await expect(apiVoid("/example")).resolves.toBeUndefined();
   });
 });

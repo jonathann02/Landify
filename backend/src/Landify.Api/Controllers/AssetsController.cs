@@ -19,9 +19,9 @@ public class AssetsController : ControllerBase
     [HttpGet("search")]
     public async Task<IActionResult> Search([FromQuery] string query, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(query))
+        if (string.IsNullOrWhiteSpace(query) || query.Length > 200)
         {
-            return BadRequest(new { error = "query is required" });
+            return Problem(statusCode: 400, title: "Enter a search term of up to 200 characters.");
         }
 
         var results = await _assetSearchService.SearchAsync(query, cancellationToken);

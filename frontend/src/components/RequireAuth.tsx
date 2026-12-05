@@ -1,13 +1,12 @@
-import type { ReactElement } from "react";
-import { Navigate, useLocation } from "react-router-dom";
-import { getAuthToken } from "../api/authToken";
+import { useSyncExternalStore, type ReactElement } from "react";
+import { Navigate } from "react-router-dom";
+import { getAuthToken, subscribeToAuthToken } from "../api/authToken";
 
 export function RequireAuth({ children }: { children: ReactElement }) {
-  const location = useLocation();
-  const token = getAuthToken();
+  const token = useSyncExternalStore(subscribeToAuthToken, getAuthToken);
 
   if (!token) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
+    return <Navigate to="/login" replace />;
   }
 
   return children;

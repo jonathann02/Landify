@@ -4,7 +4,7 @@ import { GlassCard } from "../components/ui/GlassCard";
 import { usePageTitle } from "../components/ui/usePageTitle";
 import { SectionRenderer } from "../components/SectionRenderer";
 import { useTranslation } from "../i18n/useTranslation";
-import { getPublicSiteBySlug, type SiteWithSections } from "../services/siteService";
+import { getPublicSiteBySlug, type PublishedSite as PublishedContent } from "../services/siteService";
 
 export function PublicSitePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -13,7 +13,7 @@ export function PublicSitePage() {
 
 function PublishedSite({ slug }: { slug: string | undefined }) {
   const { t } = useTranslation();
-  const [site, setSite] = useState<SiteWithSections | null>(null);
+  const [site, setSite] = useState<PublishedContent | null>(null);
   const [isLoading, setIsLoading] = useState(Boolean(slug));
   const [error, setError] = useState(!slug);
   usePageTitle(site?.name || t(error ? "public.error" : "public.loading"));

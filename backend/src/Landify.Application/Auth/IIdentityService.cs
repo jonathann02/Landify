@@ -9,7 +9,7 @@ public interface IIdentityService
 
     Task<AuthResult> LoginAsync(string email, string password, CancellationToken cancellationToken);
 
-    Task LogoutAsync(CancellationToken cancellationToken);
+    Task<bool> LogoutAsync(Guid userId, CancellationToken cancellationToken);
 
     Task<UserInfo?> GetUserAsync(Guid userId, CancellationToken cancellationToken);
 }

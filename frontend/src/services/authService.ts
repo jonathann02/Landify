@@ -1,4 +1,4 @@
-import { apiJson } from "../api/client";
+import { apiJson, apiVoid } from "../api/client";
 import { isRecord } from "../api/json";
 
 interface Credentials {
@@ -18,6 +18,10 @@ export function login(credentials: Credentials, signal?: AbortSignal): Promise<s
 
 export function register(credentials: Credentials, signal?: AbortSignal): Promise<string | null> {
   return authenticate("register", credentials, signal);
+}
+
+export function logout(): Promise<void> {
+  return apiVoid("/auth/logout", { method: "POST" });
 }
 
 function authenticate(action: "login" | "register", { email, password }: Credentials, signal?: AbortSignal): Promise<string | null> {

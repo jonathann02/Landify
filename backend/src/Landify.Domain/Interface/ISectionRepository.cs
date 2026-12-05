@@ -10,8 +10,6 @@ public interface ISectionRepository
 
     Task AddAsync(Section section, CancellationToken cancellationToken);
 
-    Task UpdateAsync(Section section, CancellationToken cancellationToken);
-
     Task DeleteAsync(Section section, CancellationToken cancellationToken);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);

@@ -68,7 +68,7 @@ describe("section data at the HTTP boundary", () => {
   });
 
   it("decodes and sorts public sections without adding the stored credential", async () => {
-    localStorage.setItem("landify_token", "local-test-token");
+    sessionStorage.setItem("landify_token", "local-test-token");
     mockHttp(request => {
       expect(request.headers.has("Authorization")).toBe(false);
       return Response.json(siteDto([sectionDto("later", 3), sectionDto("first", 0)]));

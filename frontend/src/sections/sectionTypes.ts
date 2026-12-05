@@ -1,3 +1,5 @@
+import { translate, type Language, type TranslationKey } from "../i18n";
+
 export const SECTION_TYPES = ["hero", "features", "cta"] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
@@ -49,41 +51,48 @@ export interface SectionMetadata {
   updatedAt: string;
 }
 
-export type Section = SectionMetadata & (
+export type SectionContentState =
   | { [K in SectionType]: { type: K; content: ContentByType[K] | null } }[SectionType]
-  | { type: "unsupported"; sourceType: string; content: null }
-);
+  | { type: "unsupported"; sourceType: string; content: null };
 
-export const DEFAULT_SECTIONS: { [K in SectionType]: SectionContent<K> } = {
-  hero: {
-    type: "hero",
-    content: {
-      heading: "Welcome to Landify",
-      subheading: "Build stunning landing pages in minutes.",
-      ctaLabel: "Get Started",
-      ctaUrl: "#",
-      backgroundImageUrl: "",
+export type PublicSection = Pick<SectionMetadata, "id" | "sortOrder"> & SectionContentState;
+export type Section = SectionMetadata & SectionContentState;
+
+export function getDefaultSections(language: Language): { [K in SectionType]: SectionContent<K> } {
+  const text = (key: TranslationKey) => translate(language, key);
+  return {
+    hero: {
+      type: "hero",
+      content: {
+        heading: text("section.defaultHeroHeading"),
+        subheading: text("section.defaultHeroSubheading"),
+        ctaLabel: text("section.defaultHeroLink"),
+        ctaUrl: "#",
+        backgroundImageUrl: "",
+      },
     },
-  },
-  features: {
-    type: "features",
-    content: {
-      heading: "Powerful Features",
-      subheading: "Everything you need to create amazing landing pages.",
-      items: [
-        { title: "Modular sections", description: "Easily add, remove, and reorder sections to customize your landing page layout." },
-        { title: "Responsive design", description: "All sections are fully responsive and look great on any device." },
-        { title: "Easy publishing", description: "Publish your landing pages with a single click and share them instantly." },
-      ],
+    features: {
+      type: "features",
+      content: {
+        heading: text("section.defaultFeaturesHeading"),
+        subheading: text("section.defaultFeaturesSubheading"),
+        items: [
+          { title: text("section.defaultFeatureOne"), description: text("section.defaultFeatureOneDescription") },
+          { title: text("section.defaultFeatureTwo"), description: text("section.defaultFeatureTwoDescription") },
+          { title: text("section.defaultFeatureThree"), description: text("section.defaultFeatureThreeDescription") },
+        ],
+      },
     },
-  },
-  cta: {
-    type: "cta",
-    content: {
-      heading: "Ready to get started?",
-      subheading: "Sign up today and start building your first landing page.",
-      ctaLabel: "Sign Up Now",
-      ctaUrl: "#",
+    cta: {
+      type: "cta",
+      content: {
+        heading: text("section.defaultCtaHeading"),
+        subheading: text("section.defaultCtaSubheading"),
+        ctaLabel: text("section.defaultCtaLink"),
+        ctaUrl: "#",
+      },
     },
-  },
-};
+  };
+}
+
+export const DEFAULT_SECTIONS = getDefaultSections("en");

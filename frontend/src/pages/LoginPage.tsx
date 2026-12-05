@@ -1,12 +1,11 @@
 import type { FormEvent } from "react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { GlassCard } from "../components/ui/GlassCard";
 import { getAuthToken, setAuthToken } from "../api/authToken";
 import { hasHttpStatus } from "../api/client";
 import { login } from "../services/authService";
-import { useEffect } from "react";
 import { useTranslation } from "../i18n/useTranslation";
 import { usePageTitle } from "../components/ui/usePageTitle";
 
@@ -15,6 +14,7 @@ export function LoginPage() {
   const { t } = useTranslation();
   usePageTitle(t("auth.loginTitle"));
   const form = useRef<HTMLFormElement>(null);
+  const pendingRequest = useRef<AbortController | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -23,15 +23,15 @@ export function LoginPage() {
   );
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const isValidEmail = useMemo(() => /\S+@\S+\.\S+/.test(email.trim()), [email]);
+  const isValidEmail = /^\S+@\S+\.\S+$/.test(email.trim()) && email.trim().length <= 254;
 
- 
   useEffect(() => {
     const token = getAuthToken();
     if (token) {
       navigate("/dashboard", { replace: true });
     }
   }, [navigate]);
+  useEffect(() => () => pendingRequest.current?.abort(), []);
 
   const validate = () => {
     const errors: { email?: string; password?: string } = {};
@@ -43,16 +43,18 @@ export function LoginPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (pendingRequest.current) return;
     setApiError(null);
-    if (isLoading) return;
     if (!validate()) {
       requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return;
     }
 
     setIsLoading(true);
+    const controller = new AbortController();
+    pendingRequest.current = controller;
     try {
-      const token = await login({ email: email.trim(), password });
+      const token = await login({ email: email.trim(), password }, controller.signal);
       if (token) {
         setAuthToken(token);
         navigate("/dashboard");
@@ -60,9 +62,11 @@ export function LoginPage() {
         setApiError(t("auth.missingToken"));
       }
     } catch (error) {
-      setApiError(t(hasHttpStatus(error, 401) ? "auth.loginError" : "auth.requestError"));
+      if (!controller.signal.aborted) setApiError(t(hasHttpStatus(error, 401) ? "auth.loginError"
+        : hasHttpStatus(error, 429) ? "auth.rateLimited" : "auth.requestError"));
     } finally {
-      setIsLoading(false);
+      pendingRequest.current = null;
+      if (!controller.signal.aborted) setIsLoading(false);
     }
   };
 
@@ -120,6 +124,7 @@ export function LoginPage() {
               </label>
               <input
                 id="password"
+                maxLength={128}
                 name="password"
                 aria-invalid={Boolean(fieldErrors.password)}
                 aria-describedby={fieldErrors.password ? "password-error" : undefined}

@@ -1,7 +1,5 @@
-import { useCallback, type Dispatch } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { clearAuthToken } from "../api/authToken";
-import { hasHttpStatus } from "../api/client";
+import type { Dispatch } from "react";
+import { useParams } from "react-router-dom";
 import { usePageTitle } from "../components/ui/usePageTitle";
 import { EditorWorkspace } from "../editor/EditorWorkspace";
 import type { EditorAction, EditorDocument, EditorNotice } from "../editor/editorState";
@@ -43,15 +41,8 @@ export function SiteEditorPage() {
 }
 
 function SiteEditor({ siteId }: { siteId: string | undefined }) {
-  const navigate = useNavigate();
   const { t } = useTranslation();
-  const handleUnauthorized = useCallback((reason: unknown) => {
-    if (!hasHttpStatus(reason, 401)) return;
-    clearAuthToken();
-    navigate("/login");
-  }, [navigate]);
-
-  const { state, dispatch } = useEditorDocument(siteId, handleUnauthorized);
+  const { state, dispatch, reload } = useEditorDocument(siteId);
   const site = state.phase === "ready" ? state.site : null;
   const activity = state.phase === "ready" ? state.activity : null;
 
@@ -62,7 +53,8 @@ function SiteEditor({ siteId }: { siteId: string | undefined }) {
     : activity?.status === "succeeded" ? formatNotice(activity.notice, t) : "";
   const error = !siteId ? "editor.invalidSite"
     : state.phase === "failed" ? "editor.loadError"
-    : activity?.status === "failed" ? errorLabel[activity.kind] : null;
+    : activity?.status === "failed" ? activity.conflict ? "editor.conflict" : errorLabel[activity.kind] : null;
+  const canReload = Boolean(siteId && (state.phase === "failed" || activity?.status === "failed" && activity.conflict));
 
   return (
     <div className="space-y-6 py-6 lg:px-4">
@@ -71,18 +63,22 @@ function SiteEditor({ siteId }: { siteId: string | undefined }) {
       {error && (
         <p role="alert" className="rounded-xl border border-red-300/60 bg-red-900/30 p-3 text-red-100">{t(error)}</p>
       )}
-      {state.phase === "ready" && <LoadedEditor document={state} dispatch={dispatch} onError={handleUnauthorized} />}
+      {canReload && (
+        <button type="button" onClick={reload} className="rounded-full border border-white/50 px-4 py-2 text-sm text-white">
+          {t("editor.reload")}
+        </button>
+      )}
+      {state.phase === "ready" && <LoadedEditor document={state} dispatch={dispatch} />}
     </div>
   );
 }
 
-function LoadedEditor({ document, dispatch, onError }: {
+function LoadedEditor({ document, dispatch }: {
   document: EditorDocument;
   dispatch: Dispatch<EditorAction>;
-  onError: (reason: unknown) => void;
 }) {
   const { t } = useTranslation();
-  const mutations = useEditorMutations(document, dispatch, onError);
+  const mutations = useEditorMutations(document, dispatch);
   const { site, activity } = document;
   const pending = activity.status === "pending" ? activity.mutation.kind : null;
 
@@ -100,7 +96,7 @@ function LoadedEditor({ document, dispatch, onError }: {
         </button>
         {site.slug && (
           <a
-            href={`/s/${site.slug}`}
+            href={`/s/${encodeURIComponent(site.slug)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="min-w-0 break-words py-2 text-sm text-indigo-200 underline underline-offset-4 hover:text-indigo-100"

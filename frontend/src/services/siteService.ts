@@ -1,7 +1,7 @@
 import { apiJson, apiVoid } from "../api/client";
 import { decodeArray, isDateTimeString, isRecord } from "../api/json";
-import type { Section } from "../sections/sectionTypes";
-import { decodeSection } from "./sectionDto";
+import type { PublicSection, Section } from "../sections/sectionTypes";
+import { decodePublicSection, decodeSection } from "./sectionDto";
 
 export interface SiteSummary {
   id: string;
@@ -57,9 +57,16 @@ export function getSiteById(id: string, signal?: AbortSignal): Promise<SiteWithS
   return apiJson(`/sites/${encodeURIComponent(id)}`, decodeSiteWithSections, { signal: signal ?? null });
 }
 
-export async function getPublicSiteBySlug(slug: string, signal?: AbortSignal): Promise<SiteWithSections> {
-  const site = await apiJson(`/public/sites/${encodeURIComponent(slug)}`, decodeSiteWithSections, { auth: false, signal: signal ?? null });
-  return { ...site, sections: site.sections.sort((a, b) => a.sortOrder - b.sortOrder) };
+export interface PublishedSite {
+  name: string;
+  sections: PublicSection[];
+}
+
+export function getPublicSiteBySlug(slug: string, signal?: AbortSignal): Promise<PublishedSite> {
+  return apiJson(`/public/sites/${encodeURIComponent(slug)}`, (value) => {
+    if (!isRecord(value) || typeof value.name !== "string") throw new Error("Expected a published site.");
+    return { name: value.name, sections: decodeArray(value.sections, decodePublicSection).sort((a, b) => a.sortOrder - b.sortOrder) };
+  }, { auth: false, signal: signal ?? null });
 }
 
 export function publishSite(id: string, signal?: AbortSignal): Promise<SiteWithSections> {

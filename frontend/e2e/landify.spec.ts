@@ -136,8 +136,24 @@ test("marketing, registration and login expose accessible page structure", async
     ["/register", /Create your Landify account/],
     ["/login", /Welcome back to Landify/],
   ] as const) {
-    await page.goto(path);
+    const response = await page.goto(path);
+    expect(response?.headers()["content-security-policy"]).toContain("script-src 'self'");
+    expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await checkAccessibility(page);
   }
+});
+
+test("purges legacy credentials and returns to login when the server revokes the browser session", async ({ page, request }) => {
+  await page.addInitScript(() => localStorage.setItem("landify_token", "obsolete-local-token"));
+  await registerThroughUi(page, "revoked-browser@example.test");
+  expect(await page.evaluate(() => localStorage.getItem("landify_token"))).toBeNull();
+  const token = await page.evaluate(() => sessionStorage.getItem("landify_token"));
+  expect(token).toBeTruthy();
+
+  const revoked = await request.post(api + "/auth/logout", { headers: { Authorization: `Bearer ${token}` } });
+  expect(revoked.status()).toBe(204);
+  await page.reload();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(await page.evaluate(() => sessionStorage.getItem("landify_token"))).toBeNull();
 });

@@ -1,9 +1,10 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { getSiteById } from "../services/siteService";
 import { editorReducer } from "./editorState";
 
-export function useEditorDocument(siteId: string | undefined, onError: (reason: unknown) => void) {
+export function useEditorDocument(siteId: string | undefined) {
   const [state, dispatch] = useReducer(editorReducer, { phase: "loading" });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!siteId) return;
@@ -12,14 +13,16 @@ export function useEditorDocument(siteId: string | undefined, onError: (reason: 
 
     getSiteById(siteId, signal).then(
       (site) => { if (!signal.aborted) dispatch({ type: "loaded", site }); },
-      (reason: unknown) => {
+      () => {
         if (signal.aborted) return;
         dispatch({ type: "loadFailed" });
-        onError(reason);
       },
     );
     return () => controller.abort();
-  }, [siteId, onError]);
+  }, [siteId, attempt]);
 
-  return { state, dispatch };
+  return { state, dispatch, reload() {
+    dispatch({ type: "loading" });
+    setAttempt((previous) => previous + 1);
+  } };
 }

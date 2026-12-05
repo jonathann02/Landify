@@ -1,8 +1,8 @@
 import { useTranslation } from "../i18n/useTranslation";
 import { getSectionLink } from "../sections/sectionLink";
-import { sectionLabel, type Section } from "../sections/sectionTypes";
+import { sectionLabel, type PublicSection } from "../sections/sectionTypes";
 
-export function SectionRenderer({ section, preview = false }: { section: Section; preview?: boolean }) {
+export function SectionRenderer({ section, preview = false }: { section: PublicSection; preview?: boolean }) {
   const { t } = useTranslation();
   const labelKey = sectionLabel(section.type);
   const label = t(labelKey);

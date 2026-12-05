@@ -22,11 +22,12 @@ public class PublishingTests(ApiFixture api)
         var second = await ApiFixture.AddSection(owner, site.Id, 1);
         var path = $"/api/sites/{site.Id}/sections";
         const string edited = """{"heading":"Persisted heading"}""";
-        using var update = await owner.PutAsJsonAsync($"{path}/{second.Id}", ApiFixture.SectionInput(1, edited));
+        using var update = await owner.PutAsJsonAsync($"{path}/{second.Id}", ApiFixture.SectionInput(1, edited, second.UpdatedAt));
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
 
         var sortOrders = new Dictionary<Guid, int> { [first.Id] = 1, [second.Id] = 0 };
-        using var reorder = await owner.PutAsJsonAsync($"{path}/reorder", new { sortOrders });
+        var expectedSortOrders = new Dictionary<Guid, int> { [first.Id] = 0, [second.Id] = 1 };
+        using var reorder = await owner.PutAsJsonAsync($"{path}/reorder", new { sortOrders, expectedSortOrders });
         Assert.Equal(HttpStatusCode.NoContent, reorder.StatusCode);
         var reloaded = Assert.IsType<Section[]>(await owner.GetFromJsonAsync<Section[]>(path));
         Assert.Equal(new[] { second.Id, first.Id }, reloaded.Select(section => section.Id));
@@ -34,8 +35,8 @@ public class PublishingTests(ApiFixture api)
 
         using var publication = await owner.PostAsync($"/api/sites/{site.Id}/publish", null);
         Assert.Equal(HttpStatusCode.OK, publication.StatusCode);
-        var published = Assert.IsType<Site>(await visitor.GetFromJsonAsync<Site>("/api/public/sites/persisted-campaign"));
-        Assert.True(published.IsPublished);
+        var published = Assert.IsType<PublicSite>(await visitor.GetFromJsonAsync<PublicSite>("/api/public/sites/persisted-campaign"));
+        Assert.Equal(site.Name, published.Name);
         Assert.Equal(edited, Assert.Single(published.Sections, section => section.SortOrder == 0).ContentJson);
 
         using var deleteSection = await owner.DeleteAsync($"{path}/{first.Id}");
@@ -46,6 +47,8 @@ public class PublishingTests(ApiFixture api)
         using var removed = await visitor.GetAsync("/api/public/sites/persisted-campaign");
         Assert.Equal(HttpStatusCode.NotFound, removed.StatusCode);
     }
+
+    public sealed record PublicSite(string Name, Section[] Sections);
 
     [Fact]
     public async Task PublishingSameNameAllocatesDistinctSlugsAndRepublishingKeepsTheOriginal()

@@ -78,6 +78,18 @@ describe("editor state", () => {
     expect(saved.sections[0]).toMatchObject({ updatedAt, content: draft.content });
   });
 
+  it("keeps the previous ordering snapshot when a save observes a remote reorder", () => {
+    const pending = editorReducer(open(), { type: "mutationStarted", mutation: {
+      kind: "save", id: first.id, sortOrder: first.sortOrder, previousContent: first.content, draft: DEFAULT_SECTIONS.hero,
+    } });
+    const saved = ready(editorReducer(pending, {
+      type: "mutationSucceeded",
+      result: { kind: "save", section: decodeSection(sectionDto(first.id, 9, "Saved content")) },
+    }));
+    expect(saved.sections[0]).toMatchObject({ sortOrder: 2, content: { heading: "Saved content" } });
+    expect(planReorder(saved.sections, first.id, 1)).toMatchObject({ expectedSortOrders: { first: 2, second: 7 } });
+  });
+
   it("moves selection to the remaining section when the selected one is deleted", () => {
     const pending = editorReducer(open(), { type: "mutationStarted", mutation: { kind: "delete", id: "first" } });
     const deleted = ready(editorReducer(pending, { type: "mutationSucceeded", result: { kind: "delete" } }));

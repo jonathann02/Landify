@@ -1,21 +1,19 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { GlassCard } from "../components/ui/GlassCard";
 import { usePageTitle } from "../components/ui/usePageTitle";
 import { createSite, deleteSite, getSites, type SiteSummary } from "../services/siteService";
 import { useTranslation } from "../i18n/useTranslation";
-import { clearAuthToken } from "../api/authToken";
-import { hasHttpStatus } from "../api/client";
 
 export function DashboardPage() {
-  const navigate = useNavigate();
   const { t, language } = useTranslation();
   usePageTitle(t("dashboard.title"));
 
   const [sites, setSites] = useState<SiteSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [invalidName, setInvalidName] = useState(false);
@@ -30,26 +28,22 @@ export function DashboardPage() {
   const nameInput = useRef<HTMLInputElement>(null);
   const siteLinks = useRef(new Map<string, HTMLAnchorElement>());
   const pendingLinkFocus = useRef<string | null>(null);
-
-  const handleUnauthorized = useCallback((error: unknown) => {
-    if (!hasHttpStatus(error, 401)) return;
-    clearAuthToken();
-    navigate("/login");
-  }, [navigate]);
+  const mutation = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     getSites(signal)
       .then((result) => { if (!signal.aborted) setSites(result); })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (signal.aborted) return;
         setLoadError(true);
-        handleUnauthorized(error);
       })
       .finally(() => { if (!signal.aborted) setIsLoading(false); });
     return () => controller.abort();
-  }, [handleUnauthorized]);
+  }, [loadAttempt]);
+
+  useEffect(() => () => mutation.current?.abort(), []);
 
   useEffect(() => {
     if (showForm) nameInput.current?.focus();
@@ -63,7 +57,7 @@ export function DashboardPage() {
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
-    if (isCreating) return;
+    if (isLoading || mutation.current) return;
     setCreateError(false);
     if (!name.trim()) {
       setInvalidName(true);
@@ -73,38 +67,43 @@ export function DashboardPage() {
 
     setIsCreating(true);
     setStatus("");
+    const controller = new AbortController();
+    mutation.current = controller;
     try {
-      const created = await createSite({ name: name.trim() });
+      const created = await createSite({ name: name.trim() }, controller.signal);
       pendingLinkFocus.current = created.id;
       setSites((previous) => [created, ...previous]);
       setName("");
       setShowForm(false);
       setStatus(t("dashboard.created", { name: created.name }));
-    } catch (error) {
-      setCreateError(true);
-      handleUnauthorized(error);
+    } catch {
+      if (!controller.signal.aborted) setCreateError(true);
     } finally {
-      setIsCreating(false);
+      mutation.current = null;
+      if (!controller.signal.aborted) setIsCreating(false);
     }
   }
 
   async function handleDelete(site: SiteSummary) {
+    if (mutation.current) return;
+    const controller = new AbortController();
+    mutation.current = controller;
     setDeletingId(site.id);
     setDeleteError(false);
     setStatus("");
     try {
-      await deleteSite(site.id);
+      await deleteSite(site.id, controller.signal);
       const index = sites.findIndex((entry) => entry.id === site.id);
       const next = sites[index + 1] ?? sites[index - 1];
       if (next) pendingLinkFocus.current = next.id;
       else formToggle.current?.focus();
       setSites((previous) => previous.filter((entry) => entry.id !== site.id));
       setStatus(t("dashboard.deleted", { name: site.name }));
-    } catch (error) {
-      setDeleteError(true);
-      handleUnauthorized(error);
+    } catch {
+      if (!controller.signal.aborted) setDeleteError(true);
     } finally {
-      setDeletingId(null);
+      mutation.current = null;
+      if (!controller.signal.aborted) setDeletingId(null);
     }
   }
 
@@ -152,7 +151,7 @@ export function DashboardPage() {
               <p id="site-name-hint" className="text-xs text-white/70">{t("dashboard.createNote")}</p>
             </div>
             {createError && <p role="alert" className="text-sm text-red-200">{t("dashboard.createError")}</p>}
-            <button type="submit" aria-disabled={isCreating} className="rounded-full bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-600">
+            <button type="submit" aria-disabled={isLoading || isCreating || deletingId !== null} className="rounded-full bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-600">
               {t(isCreating ? "dashboard.creating" : "dashboard.createSubmit")}
             </button>
           </form>
@@ -167,7 +166,14 @@ export function DashboardPage() {
       {isLoading ? (
         <p aria-hidden="true" className="text-white/70">{t("dashboard.loading")}</p>
       ) : loadError ? (
-        <p role="alert" className="rounded-xl border border-red-400/50 p-3 text-red-200">{t("dashboard.error")}</p>
+        <div className="space-y-2">
+          <p role="alert" className="rounded-xl border border-red-400/50 p-3 text-red-200">{t("dashboard.error")}</p>
+          <button type="button" className="rounded-full border border-white/50 px-4 py-2" onClick={() => {
+            setIsLoading(true);
+            setLoadError(false);
+            setLoadAttempt((previous) => previous + 1);
+          }}>{t("common.reload")}</button>
+        </div>
       ) : sites.length === 0 ? (
         <GlassCard className="p-6 text-center text-white/80">
           <h2 className="text-lg font-semibold text-white">{t("dashboard.emptyTitle")}</h2>
@@ -202,8 +208,8 @@ export function DashboardPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => { if (!deletingId) setConfirmSite(site); }}
-                    aria-disabled={Boolean(deletingId)}
+                    onClick={() => { if (!mutation.current) setConfirmSite(site); }}
+                    aria-disabled={isCreating || Boolean(deletingId)}
                     aria-label={t("dashboard.deleteNamed", { name: site.name })}
                     className="rounded-full border border-white/50 px-3 py-1.5 text-xs font-semibold hover:bg-white/10"
                   >

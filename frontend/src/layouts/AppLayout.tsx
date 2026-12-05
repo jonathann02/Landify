@@ -1,5 +1,7 @@
-import { Outlet, Link, NavLink, useNavigate } from "react-router-dom";
-import { clearAuthToken } from "../api/authToken";
+import { useRef, useState } from "react";
+import { Outlet, Link, NavLink } from "react-router-dom";
+import { clearAuthToken, getAuthToken } from "../api/authToken";
+import { logout } from "../services/authService";
 
 import { cn } from "../lib/utils";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
@@ -10,7 +12,26 @@ const navLinkBase =
 
 export function AppLayout() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const inFlight = useRef(false);
+  const [logoutPending, setLogoutPending] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+
+  async function handleLogout() {
+    if (inFlight.current) return;
+    const token = getAuthToken();
+    inFlight.current = true;
+    setLogoutPending(true);
+    setLogoutFailed(false);
+    try {
+      await logout();
+      clearAuthToken(token);
+    } catch {
+      setLogoutFailed(true);
+    } finally {
+      inFlight.current = false;
+      setLogoutPending(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-black text-white">
@@ -47,18 +68,17 @@ export function AppLayout() {
               <button
                 type="button"
                 className={navLinkBase}
-                onClick={() => {
-                  clearAuthToken();
-                  navigate("/login", { replace: true });
-                }}
+                aria-disabled={logoutPending}
+                onClick={() => { void handleLogout(); }}
               >
-                {t("nav.logout")}
+                {t(logoutPending ? "auth.logoutPending" : "nav.logout")}
               </button>
             </nav>
           </div>
         </header>
 
         <main id="main-content" tabIndex={-1} className="w-full px-4 py-8">
+          {logoutFailed && <p role="alert" className="mb-4 text-red-200">{t("auth.logoutFailed")}</p>}
           <div className="w-full">
             <Outlet />
           </div>

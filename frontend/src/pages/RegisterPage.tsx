@@ -1,12 +1,11 @@
 import type { FormEvent } from "react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { GlassCard } from "../components/ui/GlassCard";
 import { getAuthToken, setAuthToken } from "../api/authToken";
 import { hasHttpStatus } from "../api/client";
 import { register } from "../services/authService";
-import { useEffect } from "react";
 import { useTranslation } from "../i18n/useTranslation";
 import { usePageTitle } from "../components/ui/usePageTitle";
 
@@ -15,6 +14,7 @@ export function RegisterPage() {
   const { t } = useTranslation();
   usePageTitle(t("auth.registerTitle"));
   const form = useRef<HTMLFormElement>(null);
+  const pendingRequest = useRef<AbortController | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -26,20 +26,20 @@ export function RegisterPage() {
   }>({});
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const isValidEmail = useMemo(() => /\S+@\S+\.\S+/.test(email.trim()), [email]);
+  const isValidEmail = /^\S+@\S+\.\S+$/.test(email.trim()) && email.trim().length <= 254;
 
-  
   useEffect(() => {
     const token = getAuthToken();
     if (token) {
       navigate("/dashboard", { replace: true });
     }
   }, [navigate]);
+  useEffect(() => () => pendingRequest.current?.abort(), []);
 
   const validate = () => {
     const errors: typeof fieldErrors = {};
     if (!isValidEmail) errors.email = t("auth.emailError");
-    if (password.length < 8 || !/[a-z]/.test(password) || !/\d/.test(password)) {
+    if (password.length < 15 || password.length > 128) {
       errors.password = t("auth.passwordRequirement");
     }
     if (!confirmPassword || confirmPassword !== password) errors.confirmPassword = t("auth.confirmError");
@@ -49,27 +49,30 @@ export function RegisterPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (pendingRequest.current) return;
     setApiError(null);
-    if (isLoading) return;
     if (!validate()) {
       requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return;
     }
 
     setIsLoading(true);
+    const controller = new AbortController();
+    pendingRequest.current = controller;
     try {
-      const token = await register({ email: email.trim(), password });
+      const token = await register({ email: email.trim(), password }, controller.signal);
       if (token) {
         setAuthToken(token);
         navigate("/dashboard");
       } else {
         setApiError(t("auth.missingToken"));
-        navigate("/login", { state: { email } });
       }
     } catch (error) {
-      setApiError(t(hasHttpStatus(error, 400) ? "auth.registerError" : "auth.requestError"));
+      if (!controller.signal.aborted) setApiError(t(hasHttpStatus(error, 400) ? "auth.registerError"
+        : hasHttpStatus(error, 429) ? "auth.rateLimited" : "auth.requestError"));
     } finally {
-      setIsLoading(false);
+      pendingRequest.current = null;
+      if (!controller.signal.aborted) setIsLoading(false);
     }
   };
 
@@ -127,6 +130,7 @@ export function RegisterPage() {
               </label>
               <input
                 id="password"
+                maxLength={128}
                 name="password"
                 aria-invalid={Boolean(fieldErrors.password)}
                 aria-describedby={fieldErrors.password ? "password-error" : "password-hint"}
@@ -153,6 +157,7 @@ export function RegisterPage() {
               </label>
               <input
                 id="confirmPassword"
+                maxLength={128}
                 name="confirm-password"
                 aria-invalid={Boolean(fieldErrors.confirmPassword)}
                 aria-describedby={fieldErrors.confirmPassword ? "confirm-password-error" : undefined}

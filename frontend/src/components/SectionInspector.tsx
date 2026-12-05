@@ -2,11 +2,12 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "../i18n/useTranslation";
 import { getSectionLink } from "../sections/sectionLink";
 import {
-  DEFAULT_SECTIONS,
+  getDefaultSections,
   sectionLabel,
   type Section,
   type SectionContent,
 } from "../sections/sectionTypes";
+import type { Language } from "../i18n";
 
 interface SectionInspectorProps {
   section: Section | null;
@@ -19,11 +20,11 @@ interface SectionInspectorProps {
 }
 
 export function SectionInspector({ section, onChange, onSave, onDelete, busy, isSaving, isDeleting }: SectionInspectorProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const form = useRef<HTMLFormElement>(null);
   const ctaHintId = useId();
   const [submitted, setSubmitted] = useState(false);
-  const draft = section && getEditableContent(section);
+  const draft = section && getEditableContent(section, language);
 
   if (!section || !draft) {
     return <p className="text-white/80">{t(section ? "section.unsupported" : "inspector.selectSection")}</p>;
@@ -124,9 +125,9 @@ export function SectionInspector({ section, onChange, onSave, onDelete, busy, is
   );
 }
 
-function getEditableContent(section: Section): SectionContent | null {
+function getEditableContent(section: Section, language: Language): SectionContent | null {
   if (section.type === "unsupported") return null;
-  if (!section.content) return DEFAULT_SECTIONS[section.type];
+  if (!section.content) return getDefaultSections(language)[section.type];
   if (section.type === "features") return { type: section.type, content: section.content };
   return { type: section.type, content: section.content };
 }

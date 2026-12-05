@@ -133,6 +133,7 @@ describe("site editor interactions", () => {
     await screen.findByText("Features was saved.", { selector: '[role="status"]' });
     expect(update).toEqual({
       type: "features", sortOrder: 0,
+      expectedUpdatedAt: feature.updatedAt,
       contentJson: JSON.stringify({
         heading: "Feature group", subheading: "",
         items: [{ title: "First", description: "New details" }, items[1]],
@@ -163,5 +164,24 @@ describe("site editor interactions", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("The previous order was restored");
     expect(order()).toEqual(["Hero section", "Features"]);
     expect(field.value).toBe("Draft during reorder");
+  });
+
+  it("retains a conflicting draft and explicitly reloads the committed section", async () => {
+    const user = userEvent.setup();
+    let loads = 0;
+    mockHttp(request => {
+      if (request.method === "GET") return Response.json(siteDto([sectionDto("hero-1", 0, ++loads === 1 ? "Original" : "Stored elsewhere")]));
+      return Response.json({ title: "Changes conflict with the current version." }, { status: 409 });
+    });
+    renderEditor();
+    const field = await screen.findByRole<HTMLInputElement>("textbox", { name: "Heading" });
+    await user.clear(field);
+    await user.type(field, "Draft to preserve");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("This site changed in another session");
+    expect(field.value).toBe("Draft to preserve");
+    await user.click(screen.getByRole("button", { name: "Reload site" }));
+    const refreshed = await screen.findByRole<HTMLInputElement>("textbox", { name: "Heading" });
+    expect(refreshed.value).toBe("Stored elsewhere");
   });
 });

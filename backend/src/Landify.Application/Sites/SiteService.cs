@@ -55,7 +55,6 @@ public class SiteService
         site.Theme = string.IsNullOrWhiteSpace(theme) ? site.Theme : theme;
         site.UpdatedAt = DateTimeOffset.UtcNow;
 
-        await _siteRepository.UpdateAsync(site, cancellationToken);
         await _siteRepository.SaveChangesAsync(cancellationToken);
         return site;
     }
@@ -89,7 +88,6 @@ public class SiteService
         site.IsPublished = true;
         site.UpdatedAt = DateTimeOffset.UtcNow;
 
-        await _siteRepository.UpdateAsync(site, cancellationToken);
         await _siteRepository.SaveChangesAsync(cancellationToken);
         return site;
     }

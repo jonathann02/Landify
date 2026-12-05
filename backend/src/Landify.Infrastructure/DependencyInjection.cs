@@ -32,10 +32,14 @@ public static class DependencyInjection
         services
             .AddIdentityCore<AppUser>(options =>
             {
-                options.Password.RequiredLength = 8;
+                options.Password.RequiredLength = 15;
+                options.Password.RequireDigit = false;
                 options.Password.RequireNonAlphanumeric = false;
                 options.Password.RequireUppercase = false;
-                options.Password.RequireLowercase = true;
+                options.Password.RequireLowercase = false;
+                options.User.RequireUniqueEmail = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<LandifyDbContext>();
@@ -44,7 +48,8 @@ public static class DependencyInjection
 
         services.AddScoped<ISiteRepository, SiteRepository>();
         services.AddScoped<ISectionRepository, SectionRepository>();
-        services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<IdentityService>();
+        services.AddScoped<IIdentityService>(provider => provider.GetRequiredService<IdentityService>());
 
         return services;
     }

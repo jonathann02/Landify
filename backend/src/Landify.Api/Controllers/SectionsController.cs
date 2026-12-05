@@ -1,7 +1,9 @@
 using Landify.Api.Extensions;
 using Landify.Application.Sections;
+using Landify.Api.Validation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 
 namespace Landify.Api.Controllers;
 
@@ -27,10 +29,11 @@ public class SectionsController : ControllerBase
         }
 
         var sections = await _sectionService.GetSectionsAsync(siteId, userId.Value, cancellationToken);
-        return Ok(sections);
+        return sections is null ? NotFound() : Ok(sections);
     }
 
     [HttpPost]
+    [RequestSizeLimit(128 * 1024)]
     public async Task<IActionResult> Create(Guid siteId, [FromBody] UpsertSectionRequest request, CancellationToken cancellationToken)
     {
         var userId = User.GetUserId();
@@ -44,6 +47,7 @@ public class SectionsController : ControllerBase
     }
 
     [HttpPut("{sectionId:guid}")]
+    [RequestSizeLimit(128 * 1024)]
     public async Task<IActionResult> Update(Guid siteId, Guid sectionId, [FromBody] UpsertSectionRequest request, CancellationToken cancellationToken)
     {
         var userId = User.GetUserId();
@@ -52,7 +56,8 @@ public class SectionsController : ControllerBase
             return Unauthorized();
         }
 
-        var section = await _sectionService.UpdateSectionAsync(siteId, sectionId, userId.Value, request.Type, request.SortOrder, request.ContentJson, cancellationToken);
+        var section = await _sectionService.UpdateSectionAsync(siteId, sectionId, userId.Value,
+            request.Type, request.ContentJson, request.ExpectedUpdatedAt, cancellationToken);
         return section is null ? NotFound() : Ok(section);
     }
 
@@ -70,6 +75,7 @@ public class SectionsController : ControllerBase
     }
 
     [HttpPut("reorder")]
+    [RequestSizeLimit(128 * 1024)]
     public async Task<IActionResult> Reorder(Guid siteId, [FromBody] ReorderSectionsRequest request, CancellationToken cancellationToken)
     {
         var userId = User.GetUserId();
@@ -78,11 +84,22 @@ public class SectionsController : ControllerBase
             return Unauthorized();
         }
 
-        var success = await _sectionService.ReorderSectionsAsync(siteId, userId.Value, request.SortOrders, cancellationToken);
+        if (request.SortOrders.Count > 500 || !request.SortOrders.Values.Order().SequenceEqual(Enumerable.Range(0, request.SortOrders.Count)) ||
+            request.ExpectedSortOrders?.Count > 500)
+            return Problem(statusCode: 400, title: "Positions must form a continuous sequence.");
+
+        var success = await _sectionService.ReorderSectionsAsync(siteId, userId.Value, request.SortOrders,
+            request.ExpectedSortOrders, cancellationToken);
         return success ? NoContent() : NotFound();
     }
 }
 
-public record UpsertSectionRequest(string Type, int SortOrder, string ContentJson);
+public record UpsertSectionRequest(
+    [Required, RegularExpression("^(hero|features|cta)$")] string Type,
+    [Range(0, 1000000)] int SortOrder,
+    [Required, SectionContent] string ContentJson,
+    DateTimeOffset? ExpectedUpdatedAt = null);
 
-public record ReorderSectionsRequest(Dictionary<Guid, int> SortOrders);
+public record ReorderSectionsRequest(
+    [Required] Dictionary<Guid, int> SortOrders,
+    Dictionary<Guid, int>? ExpectedSortOrders = null);

@@ -10,7 +10,7 @@ export type EditorNotice =
 export type EditorActivity =
   | { status: "idle" }
   | { status: "pending"; mutation: EditorMutation }
-  | { status: "failed"; kind: EditorMutation["kind"] }
+  | { status: "failed"; kind: EditorMutation["kind"]; conflict?: boolean }
   | { status: "succeeded"; notice: EditorNotice };
 
 export interface EditorDocument {
@@ -25,14 +25,16 @@ export type EditorState = { phase: "loading" } | { phase: "failed" } | EditorDoc
 
 export type EditorAction =
   | { type: "loaded"; site: SiteWithSections }
+  | { type: "loading" }
   | { type: "loadFailed" }
   | { type: "select"; id: string }
   | { type: "edit"; id: string; content: SectionContent }
   | { type: "mutationStarted"; mutation: EditorMutation }
   | { type: "mutationSucceeded"; result: EditorMutationResult }
-  | { type: "mutationFailed" };
+  | { type: "mutationFailed"; conflict?: boolean };
 
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  if (action.type === "loading") return { phase: "loading" };
   if (action.type === "loaded") {
     const { sections, ...site } = action.site;
     const ordered = [...sections].sort((a, b) => a.sortOrder - b.sortOrder);
@@ -65,7 +67,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return completeMutation(state, action.result);
     case "mutationFailed":
       return state.activity.status === "pending"
-        ? { ...state, activity: { status: "failed", kind: state.activity.mutation.kind } }
+        ? { ...state, activity: { status: "failed", kind: state.activity.mutation.kind, ...(action.conflict ? { conflict: true } : {}) } }
         : state;
   }
 }
@@ -88,7 +90,7 @@ function completeMutation(state: EditorDocument, result: EditorMutationResult): 
         if (section.id !== result.section.id) return section;
         // A later edit still belongs to the draft, even if the request has now completed.
         return section.content === mutation.previousContent
-          ? result.section
+          ? { ...result.section, sortOrder: section.sortOrder }
           : { ...section, updatedAt: result.section.updatedAt };
       });
       return { ...state, sections, activity: { status: "succeeded", notice: { kind: "saved", sectionType: result.section.type } } };
@@ -142,5 +144,6 @@ export function planReorder(sections: Section[], id: string, toIndex: number): E
 
   order.splice(from, 1);
   order.splice(toIndex, 0, id);
-  return { kind: "reorder", id, order };
+  const expectedSortOrders = Object.fromEntries(sections.map((section) => [section.id, section.sortOrder]));
+  return { kind: "reorder", id, order, expectedSortOrders };
 }

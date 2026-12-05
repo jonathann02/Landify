@@ -18,6 +18,7 @@ public class SectionRepository : ISectionRepository
         _db.Sections
             .Where(x => x.SiteId == siteId)
             .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.Id)
             .ToListAsync(cancellationToken);
 
     public Task<Section?> GetByIdAsync(Guid sectionId, CancellationToken cancellationToken) =>
@@ -26,12 +27,6 @@ public class SectionRepository : ISectionRepository
     public Task AddAsync(Section section, CancellationToken cancellationToken)
     {
         _db.Sections.Add(section);
-        return Task.CompletedTask;
-    }
-
-    public Task UpdateAsync(Section section, CancellationToken cancellationToken)
-    {
-        _db.Sections.Update(section);
         return Task.CompletedTask;
     }
 

@@ -2,13 +2,15 @@ import { useEffect, useRef, type Dispatch } from "react";
 import type { SectionContent, SectionType } from "../sections/sectionTypes";
 import { persistEditorMutation, type EditorMutation } from "./editorMutations";
 import { planReorder, type EditorAction, type EditorDocument } from "./editorState";
+import { hasHttpStatus } from "../api/client";
+import { useTranslation } from "../i18n/useTranslation";
 
 export function useEditorMutations(
   document: EditorDocument,
   dispatch: Dispatch<EditorAction>,
-  onError: (reason: unknown) => void,
 ) {
   const inFlight = useRef<AbortController | null>(null);
+  const { language } = useTranslation();
   const { site, sections, activity } = document;
 
   useEffect(() => () => {
@@ -27,8 +29,7 @@ export function useEditorMutations(
       if (!controller.signal.aborted) dispatch({ type: "mutationSucceeded", result });
     } catch (reason) {
       if (controller.signal.aborted) return;
-      dispatch({ type: "mutationFailed" });
-      onError(reason);
+      dispatch({ type: "mutationFailed", conflict: hasHttpStatus(reason, 409) });
     } finally {
       if (inFlight.current === controller) inFlight.current = null;
     }
@@ -36,12 +37,12 @@ export function useEditorMutations(
 
   return {
     add(sectionType: SectionType) {
-      void run({ kind: "create", sectionType, sortOrder: (sections.at(-1)?.sortOrder ?? -1) + 1 });
+      void run({ kind: "create", sectionType, sortOrder: (sections.at(-1)?.sortOrder ?? -1) + 1, language });
     },
     save(id: string, draft: SectionContent) {
       const section = sections.find((entry) => entry.id === id);
       if (section?.type === draft.type) {
-        void run({ kind: "save", id, sortOrder: section.sortOrder, previousContent: section.content, draft });
+        void run({ kind: "save", id, sortOrder: section.sortOrder, expectedUpdatedAt: section.updatedAt, previousContent: section.content, draft });
       }
     },
     remove(id: string) {

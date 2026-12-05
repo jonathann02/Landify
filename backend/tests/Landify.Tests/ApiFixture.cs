@@ -55,8 +55,9 @@ public sealed class ApiFixture : IAsyncLifetime
         return Assert.IsType<Section>(await response.Content.ReadFromJsonAsync<Section>());
     }
 
-    public static object SectionInput(int sortOrder, string contentJson = """{"heading":"Original"}""")
-        => new { type = "hero", sortOrder, contentJson };
+    public static object SectionInput(int sortOrder, string contentJson = """{"heading":"Original"}""",
+        DateTimeOffset? expectedUpdatedAt = null)
+        => new { type = "hero", sortOrder, contentJson, expectedUpdatedAt };
 
     public const string Password = "LocalOnly9!test";
     public sealed record TokenResponse(string Token);

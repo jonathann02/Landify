@@ -20,6 +20,11 @@ public class PublicSitesController : ControllerBase
     public async Task<IActionResult> GetBySlug(string slug, CancellationToken cancellationToken)
     {
         var site = await _publicSiteService.GetPublishedSiteAsync(slug, cancellationToken);
-        return site is null ? NotFound() : Ok(site);
+        if (site is null) return NotFound();
+        return Ok(new
+        {
+            site.Name,
+            Sections = site.Sections.Select(section => new { section.Id, section.Type, section.SortOrder, section.ContentJson })
+        });
     }
 }

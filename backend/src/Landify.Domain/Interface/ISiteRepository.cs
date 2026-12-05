@@ -12,8 +12,6 @@ public interface ISiteRepository
 
     Task AddAsync(Site site, CancellationToken cancellationToken);
 
-    Task UpdateAsync(Site site, CancellationToken cancellationToken);
-
     Task DeleteAsync(Site site, CancellationToken cancellationToken);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);

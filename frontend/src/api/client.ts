@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "../config/api";
-import { getAuthToken } from "./authToken";
+import { clearAuthToken, getAuthToken } from "./authToken";
 import { isRecord, type JsonValue } from "./json";
 
 type RequestOptions = Omit<RequestInit, "body"> & { auth?: boolean } & (
@@ -12,9 +12,7 @@ export class ApiHttpError extends Error {
   readonly details: Record<string, unknown> | undefined;
 
   constructor(response: Response, details?: Record<string, unknown>) {
-    const message = [details?.message, details?.error, details?.detail, details?.title]
-      .find((value): value is string => typeof value === "string" && value.trim().length > 0);
-    super(message ?? (response.statusText || `HTTP ${response.status}`));
+    super(`HTTP ${response.status}`);
     this.name = "ApiHttpError";
     this.status = response.status;
     this.details = details;
@@ -64,10 +62,8 @@ async function request(path: `/${string}`, options: RequestOptions): Promise<Res
   const { auth = true, body, json, headers: requestHeaders, ...init } = options;
   const headers = new Headers(requestHeaders);
   if (!headers.has("Accept")) headers.set("Accept", "application/json");
-  if (auth && !headers.has("Authorization")) {
-    const token = getAuthToken();
-    if (token) headers.set("Authorization", `Bearer ${token}`);
-  }
+  const token = auth && !headers.has("Authorization") ? getAuthToken() : null;
+  if (token) headers.set("Authorization", `Bearer ${token}`);
   if (json !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -75,10 +71,13 @@ async function request(path: `/${string}`, options: RequestOptions): Promise<Res
   const requestBody = json === undefined ? body : JSON.stringify(json);
   const response = await receive(() => fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    credentials: "omit",
+    redirect: "error",
     headers,
     body: requestBody ?? null,
   }), init.signal);
   if (response.ok) return response;
+  if (response.status === 401 && token) clearAuthToken(token);
 
   let details: Record<string, unknown> | undefined;
   if (isJson(response)) {
