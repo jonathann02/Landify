@@ -5,6 +5,11 @@
 Landify is a full-stack landing page builder. Create a site, assemble it from reusable sections, and publish it at a public URL.
 The same section renderer drives the editor preview and the published page.
 
+<img width="1876" height="900" alt="image" src="https://github.com/user-attachments/assets/7487a31f-3155-42eb-bd8b-81bb3e7381c9" />
+<img width="1903" height="976" alt="image" src="https://github.com/user-attachments/assets/19b34af1-4243-4e02-b64a-eae1c5c8b9a9" />
+
+
+
 ## What you can do
 
 - Register, sign in, and manage your sites from a dashboard.
