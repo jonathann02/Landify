@@ -59,14 +59,88 @@ Landify är en fullstack applikation för att bygga och publicera landningssidor
 
 
 
-## För att starta igång projektet lokalt:
+## Lokal utveckling på Windows
 
-```bash
-cd frontend
-npm run dev
+Frontend körs med React, TypeScript och Vite i `frontend/`. Backend körs med ASP.NET Core i `backend/src/Landify.Api`. EF Core och SQL Server-migrationerna finns i `backend/src/Landify.Infrastructure`. API:t använder ASP.NET Core Identity och JWT.
 
-cd backend
-dotnet run.
+### Förutsättningar
 
+- Node.js 24 LTS med npm. Vite 7 kräver minst Node.js 20.19 eller 22.12 i respektive versionsserie. [Vites versionskrav](https://v7.vite.dev/guide/)
+- .NET 9 SDK. Kontrollera installationerna med `node --version`, `npm.cmd --version` och `dotnet --list-sdks`.
+- Docker Desktop med Linux-containrar och Docker Compose v2. SQL Server-imagen är för x64 och behöver minst 2 GB minne. Starta Docker Desktop och kontrollera att `docker version` visar både Client och Server. [Microsofts SQL Server-guide](https://learn.microsoft.com/sql/linux/quickstart-install-connect-docker)
 
+Kör kommandona nedan från repots rot i PowerShell, om inget annat anges. `npm.cmd` fungerar även med en PowerShell-policy som blockerar `npm.ps1`.
 
+### Installera beroenden
+
+```powershell
+npm.cmd --prefix frontend ci
+dotnet restore backend/Landify.sln
+dotnet tool restore
+```
+
+### Konfigurera lokala hemligheter en gång per installation
+
+`backend/.env.example` visar vilken variabel Docker Compose behöver. Kommandona skapar den ignorerade filen `backend/.env` med ett genererat SQL-lösenord. Samma lösenord och en separat, slumpmässig JWT-nyckel sparas i .NET User Secrets för API-projektet. Återanvänd filen och hemligheterna när du fortsätter arbeta med samma databasvolym.
+
+```powershell
+$api = 'backend/src/Landify.Api'
+if (Test-Path 'backend/.env') { throw 'backend/.env finns redan. Använd befintlig konfiguration.' }
+$sqlPassword = 'Aa1!' + [guid]::NewGuid().ToString('N')
+$jwtBytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($jwtBytes) } finally { $rng.Dispose() }
+$jwtSecret = [Convert]::ToBase64String($jwtBytes)
+dotnet user-secrets set 'ConnectionStrings:DevelopmentConnection' "Server=tcp:127.0.0.1,14333;Database=LandifyDevelopment;User ID=sa;Password=$sqlPassword;TrustServerCertificate=True" --project $api
+if ($LASTEXITCODE -ne 0) { throw 'Kunde inte spara den lokala anslutningssträngen.' }
+dotnet user-secrets set 'DevelopmentJwt:Secret' $jwtSecret --project $api
+if ($LASTEXITCODE -ne 0) { throw 'Kunde inte spara den lokala JWT-nyckeln.' }
+Set-Content -LiteralPath 'backend/.env' -Value "MSSQL_SA_PASSWORD=$sqlPassword" -Encoding ascii
+Remove-Variable sqlPassword,jwtSecret,jwtBytes
+```
+
+Använd enbart lokala värden i filen och i User Secrets. I Development kräver API:t den separata anslutningssträngen med `tcp:127.0.0.1,<port>` och databasen `LandifyDevelopment`. SQL Server Developer publiceras på loopback och Compose-volymen sparar data mellan omstarter. Vid portkonflikt på 14333, ändra värdporten i `backend/compose.yaml` och uppdatera porten i `ConnectionStrings:DevelopmentConnection` med samma SQL-lösenord.
+
+### Starta SQL Server och applicera migrationerna
+
+```powershell
+docker compose --env-file backend/.env -f backend/compose.yaml up -d --wait
+dotnet ef database update --project backend/src/Landify.Infrastructure --startup-project backend/src/Landify.Api -- --environment Development
+```
+
+EF Core skapar `LandifyDevelopment` och applicerar den befintliga SQL Server-migrationen `20260103193112_InitialAzureCreate`. Kör migrationskommandot igen när nya migrationer tillkommer. Om containern inte blir frisk kan du se dess logg med `docker compose --env-file backend/.env -f backend/compose.yaml logs sql`. Stoppa databasen med `docker compose --env-file backend/.env -f backend/compose.yaml stop`.
+
+### Starta API och frontend
+
+Starta API:t i en terminal.
+
+```powershell
+dotnet run --project backend/src/Landify.Api --launch-profile http
+```
+
+API:t lyssnar på `http://localhost:5111`. Kontrollera `http://localhost:5111/api/health` eller öppna Swagger på `http://localhost:5111/swagger`.
+
+Starta frontend i en andra terminal.
+
+```powershell
+npm.cmd --prefix frontend run dev
+```
+
+Öppna `http://localhost:5174`. Vite använder det lokala API:t medan utvecklingsservern körs. Port 5174 är fast eftersom API:ets CORS-regler tillåter det lokala frontendursprunget på den porten.
+
+### Bygg, lint och funktionstest
+
+```powershell
+npm.cmd --prefix frontend run build
+npm.cmd --prefix frontend run lint
+dotnet build backend/Landify.sln -c Release
+dotnet test backend/Landify.sln -c Release
+```
+
+Projektet har inget separat frontendtestkommando eller .NET-testprojekt. Registrera ett lokalt testkonto och logga in med samma konto i en ny webbläsarsession. Skapa en webbplats, dra en Hero-sektion från paletten till arbetsytan, ändra rubriken i inspektören och spara. Ladda om editorn och kontrollera att ändringen finns kvar. Publicera sedan webbplatsen och öppna dess `/s/<slug>` på `http://localhost:5174` i en session utan inloggning. Kontrollera att den sparade rubriken visas.
+
+Frontendens produktionsbygge använder `VITE_API_URL` när den är angiven. Förhandsgranska ett lokalt bygge med `npm.cmd --prefix frontend run preview` efter att ha byggt med `VITE_API_URL` borttagen eller satt till `http://localhost:5111/api`. Stäng utvecklingsservern först eftersom båda använder port 5174.
+
+### Azure och GitHub Actions
+
+Azure App Service använder `ConnectionStrings:DefaultConnection` och `Jwt:Secret` från sin miljökonfiguration. Azure Static Web Apps får API-adressen via `VITE_API_URL` i frontendens workflow. Backendens workflow kan driftsätta vid push till `main` och vid manuell start. Frontendens workflow hanterar pushar till `main` och pull requests mot `main`. Lokal uppstart kräver inga Azure-resurser eller GitHub Actions.
